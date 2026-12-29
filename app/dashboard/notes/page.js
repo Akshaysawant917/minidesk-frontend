@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { createFolder, getFolders } from "@/api/folders.api";
+import { createFolder, getFolderNotes, getFolders, NO_FOLDER } from "@/api/folders.api";
 import EmptyFoldersState from "@/components/notes/EmptyFoldersState";
 import FolderCard from "@/components/notes/FolderCard";
 import FolderCreateForm from "@/components/notes/FolderCreateForm";
@@ -25,8 +25,13 @@ export default function NotesPage() {
   const loadFolders = async () => {
     setLoadFailed(false);
     try {
-      const data = await getFolders();
-      setFolders(Array.isArray(data) ? data : data?.items || []);
+      const [data, looseNotes] = await Promise.all([
+        getFolders(),
+        getFolderNotes(NO_FOLDER, null, 1).catch(() => ({ items: [] })),
+      ]);
+      const all = Array.isArray(data) ? data : data?.items || [];
+      // Notes without a folder get a card of their own, so they can be found
+      setFolders(looseNotes.items?.length ? [...all, { id: NO_FOLDER, name: "No folder" }] : all);
     } catch {
       setLoadFailed(true);
     } finally {
@@ -95,7 +100,7 @@ export default function NotesPage() {
       ) : folders.length === 0 ? (
         <EmptyFoldersState onCreate={() => setShowFolderInput(true)} />
       ) : (
-        <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6">
           {folders.map((folder) => (
             <FolderCard key={folder.id} folder={folder} />
           ))}

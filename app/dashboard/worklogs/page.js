@@ -12,6 +12,7 @@ import WorkLogEmptyState from "@/components/worklogs/WorkLogEmptyState";
 import WorkLogPastList from "@/components/worklogs/WorkLogPastList";
 import ErrorNote from "@/components/ui/ErrorNote";
 import PageLoading from "@/components/ui/PageLoading";
+import { dayToDate, logDay, toDay } from "@/utils/days";
 
 export default function WorkLogsPage() {
   const [logs, setLogs] = useState([]);
@@ -31,43 +32,24 @@ export default function WorkLogsPage() {
 
   /* ---------- Utils ---------- */
 
-  const isToday = (date) => {
-    const d = new Date(date);
-    const today = new Date();
-    return (
-      d.getDate() === today.getDate() &&
-      d.getMonth() === today.getMonth() &&
-      d.getFullYear() === today.getFullYear()
-    );
-  };
+  const isToday = (log) => logDay(log) === toDay(new Date());
 
-  const formatDate = (dateStr) => {
-    const date = new Date(dateStr);
-    const today = new Date();
-    const yesterday = new Date(today);
+  const formatDate = (log) => {
+    const date = dayToDate(logDay(log));
+    const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
 
-    if (isToday(dateStr)) {
-      return "Today";
-    } else if (
-      date.getDate() === yesterday.getDate() &&
-      date.getMonth() === yesterday.getMonth() &&
-      date.getFullYear() === yesterday.getFullYear()
-    ) {
-      return "Yesterday";
-    } else {
-      return date.toLocaleDateString('en-US', {
-        weekday: 'long',
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric'
-      });
-    }
+    if (isToday(log)) return "Today";
+    if (logDay(log) === toDay(yesterday)) return "Yesterday";
+    return date.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
   };
 
-  const getDateNumber = (dateStr) => {
-    return new Date(dateStr).getDate();
-  };
+  const getDateNumber = (log) => dayToDate(logDay(log)).getDate();
 
   /* ---------- Editor Helpers (bullet list behavior) ---------- */
 
@@ -149,7 +131,7 @@ export default function WorkLogsPage() {
       setHasMore(data.hasMore);
 
       // detect today's log from first page
-      const todayLog = items.find((log) => isToday(log.date));
+      const todayLog = items.find(isToday);
       if (todayLog) {
         setTodayLogId(todayLog.id);
         setContent(todayLog.content);
@@ -208,7 +190,7 @@ export default function WorkLogsPage() {
 
       // Optimistic update for today log
       setLogs((prev) => {
-        const others = prev.filter((l) => !isToday(l.date));
+        const others = prev.filter((l) => !isToday(l));
         return [updated, ...others];
       });
 
@@ -228,7 +210,7 @@ export default function WorkLogsPage() {
 
   if (loading) return <PageLoading label="Loading your work logs" />;
 
-  const pastLogs = logs.filter((log) => !isToday(log.date));
+  const pastLogs = logs.filter((log) => !isToday(log));
   const todayLog = logs.find((log) => log.id === todayLogId);
 
   return (

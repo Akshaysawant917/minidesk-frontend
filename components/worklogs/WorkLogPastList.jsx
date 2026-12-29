@@ -20,10 +20,10 @@ export default function WorkLogPastList({
               aria-hidden="true"
               className="w-12 shrink-0 font-display text-4xl font-semibold leading-none tracking-[-0.03em] sm:w-20 sm:text-6xl"
             >
-              {getDateNumber(log.date)}
+              {getDateNumber(log)}
             </span>
             <div className="min-w-0 max-w-3xl flex-1">
-              <h3 className="mb-2 font-semibold">{formatDate(log.date)}</h3>
+              <h3 className="mb-2 font-semibold">{formatDate(log)}</h3>
               {renderLogContent(log.content)}
             </div>
           </li>

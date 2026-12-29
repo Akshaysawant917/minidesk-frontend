@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { dayToDate, logDay } from "@/utils/days";
 import Panel, { EmptyPanel } from "./Panel";
 
 export default function WorkLogsPanel({ items }) {
@@ -9,7 +10,7 @@ export default function WorkLogsPanel({ items }) {
       ) : (
         <ul className="space-y-4">
           {items.map((log) => {
-            const date = new Date(log.date);
+            const date = dayToDate(logDay(log));
             return (
               <li key={log.id}>
                 <Link href="/dashboard/worklogs" className="group flex gap-4 rounded-2xl">

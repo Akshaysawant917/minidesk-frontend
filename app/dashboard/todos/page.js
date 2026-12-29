@@ -4,16 +4,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getActiveTodos,
   getCompletedTodos,
+  getTags,
   createTodo,
-  moveTodo,
+  updateTodo,
   toggleTodoDone,
+  deleteTodo,
 } from "@/api/todos.api";
 import CompletedTodosSection from "@/components/todos/CompletedTodosSection";
 import TagFilter from "@/components/todos/TagFilter";
 import TodoColumn from "@/components/todos/TodoColumn";
+import TodoEditModal from "@/components/todos/TodoEditModal";
 import TodoForm from "@/components/todos/TodoForm";
 import TodoStats from "@/components/todos/TodoStats";
-import { tagLabel } from "@/components/todos/tags";
+import { starterTags, tagLabel } from "@/components/todos/tags";
+import ConfirmDelete from "@/components/ui/ConfirmDelete";
 import ErrorNote from "@/components/ui/ErrorNote";
 import PageHeader from "@/components/ui/PageHeader";
 import PageLoading from "@/components/ui/PageLoading";
@@ -23,6 +27,14 @@ const withoutTodo = (lists, id) => ({
   medium: lists.medium.filter((todo) => todo.id !== id),
   low: lists.low.filter((todo) => todo.id !== id),
 });
+
+// Puts a task at the top of its priority list, wherever it was before
+const withTodo = (lists, todo) => {
+  const next = withoutTodo(lists, todo.id);
+  const list = ["high", "medium"].includes(todo.status) ? todo.status : "low";
+  next[list] = [todo, ...next[list]];
+  return next;
+};
 
 export default function TodosPage() {
   // --------------------
@@ -35,7 +47,11 @@ export default function TodosPage() {
   const [status, setStatus] = useState("high");
   const [tag, setTag] = useState("personal");
   const [selectedTag, setSelectedTag] = useState("all");
+  const [ownTags, setOwnTags] = useState([]);
   const [menuTodoId, setMenuTodoId] = useState(null);
+  const [draggingTodo, setDraggingTodo] = useState(null);
+  const [editingTodo, setEditingTodo] = useState(null);
+  const [deletingTodo, setDeletingTodo] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -77,6 +93,16 @@ export default function TodosPage() {
     load();
   }, [load]);
 
+  // The starter tags still work if this fails
+  useEffect(() => {
+    getTags()
+      .then((tags) => setOwnTags((prev) => [...prev, ...(tags || [])]))
+      .catch(() => {});
+  }, []);
+
+  const tags = [...new Set([...starterTags, ...ownTags])].filter((tag) => tag !== "all");
+  const isShown = (todo) => selectedTag === "all" || todo.tag === selectedTag;
+
   // --------------------
   // ACTIONS
   // --------------------
@@ -89,8 +115,7 @@ export default function TodosPage() {
 
     try {
       const todo = await createTodo(text, status, tag);
-      const list = ["high", "medium"].includes(todo.status) ? todo.status : "low";
-      setActiveTodos((prev) => ({ ...prev, [list]: [todo, ...prev[list]] }));
+      setActiveTodos((prev) => withTodo(prev, todo));
 
       // Don't let the tag filter hide the task that was just added
       if (selectedTag !== "all" && selectedTag !== tag) setSelectedTag("all");
@@ -109,14 +134,13 @@ export default function TodosPage() {
     setMenuTodoId(null);
     setError("");
 
+    // Move it right away, and back again if saving fails
+    setActiveTodos((prev) => withTodo(prev, { ...todo, status: targetStatus }));
+
     try {
-      await moveTodo(todo.id, targetStatus);
-      setActiveTodos((prev) => {
-        const next = withoutTodo(prev, todo.id);
-        next[targetStatus] = [{ ...todo, status: targetStatus }, ...next[targetStatus]];
-        return next;
-      });
+      await updateTodo(todo.id, { status: targetStatus });
     } catch {
+      setActiveTodos((prev) => withTodo(prev, todo));
       setError("Couldn’t move the task. Try again.");
     }
   };
@@ -133,6 +157,55 @@ export default function TodosPage() {
       }));
     } catch {
       setError("Couldn’t mark the task as done. Try again.");
+    }
+  };
+
+  const handleEdit = async (todo, changes) => {
+    try {
+      await updateTodo(todo.id, changes);
+    } catch {
+      return false;
+    }
+
+    const edited = { ...todo, ...changes };
+    // Same priority: stay in place. Otherwise move to the new list.
+    setActiveTodos((prev) => {
+      if (!isShown(edited)) return withoutTodo(prev, todo.id);
+      if (edited.status !== todo.status) return withTodo(prev, edited);
+      return { ...prev, [todo.status]: prev[todo.status].map((item) => (item.id === todo.id ? edited : item)) };
+    });
+    if (changes.tag) setOwnTags((prev) => [...prev, changes.tag]);
+    return true;
+  };
+
+  // The finished list loads in pages that continue after its last task,
+  // so load it again when that task leaves the list.
+  const removeCompleted = (id) => {
+    setCompleted((prev) => ({ ...prev, items: prev.items.filter((item) => item.id !== id) }));
+    if (id === completed.cursor) load();
+  };
+
+  const handlePutBack = async (todo) => {
+    setError("");
+
+    try {
+      await toggleTodoDone(todo.id, false);
+      if (isShown(todo)) setActiveTodos((prev) => withTodo(prev, { ...todo, completed: false }));
+      removeCompleted(todo.id);
+    } catch {
+      setError("Couldn’t put the task back. Try again.");
+    }
+  };
+
+  const handleDelete = async () => {
+    setError("");
+
+    try {
+      await deleteTodo(deletingTodo.id);
+      setActiveTodos((prev) => withoutTodo(prev, deletingTodo.id));
+      removeCompleted(deletingTodo.id);
+    } catch {
+      setError("Couldn’t delete the task. Try again.");
     }
   };
 
@@ -174,8 +247,12 @@ export default function TodosPage() {
   const columnProps = {
     onToggleDone: handleToggleDone,
     onMove: handleMove,
+    onEdit: setEditingTodo,
+    onDelete: setDeletingTodo,
     menuTodoId,
     setMenuTodoId,
+    dragging: draggingTodo,
+    setDragging: setDraggingTodo,
   };
 
   return (
@@ -190,8 +267,13 @@ export default function TodosPage() {
       <TodoForm
         text={text}
         setText={setText}
+        tags={tags}
         tag={tag}
         setTag={setTag}
+        onNewTag={(newTag) => {
+          setOwnTags((prev) => [...prev, newTag]);
+          setTag(newTag);
+        }}
         status={status}
         setStatus={setStatus}
         handleCreate={handleCreate}
@@ -200,13 +282,13 @@ export default function TodosPage() {
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      <TagFilter selectedTag={selectedTag} onSelect={setSelectedTag} />
+      <TagFilter tags={tags} selectedTag={selectedTag} onSelect={setSelectedTag} />
 
       {loadFailed ? (
         <ErrorNote onRetry={load}>Couldn’t load your tasks.</ErrorNote>
       ) : (
         <>
-          <div className="grid items-start gap-4 lg:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-3">
             <TodoColumn
               title="High"
               subtitle="What matters now"
@@ -238,8 +320,23 @@ export default function TodosPage() {
             hasMore={completed.hasMore}
             loading={completed.loading}
             onLoadMore={loadMoreCompleted}
+            onPutBack={handlePutBack}
+            onDelete={setDeletingTodo}
           />
         </>
+      )}
+
+      {editingTodo && (
+        <TodoEditModal todo={editingTodo} tags={tags} onSave={handleEdit} onClose={() => setEditingTodo(null)} />
+      )}
+
+      {deletingTodo && (
+        <ConfirmDelete
+          title="Delete this task?"
+          name={deletingTodo.content}
+          onDelete={handleDelete}
+          onClose={() => setDeletingTodo(null)}
+        />
       )}
     </div>
   );

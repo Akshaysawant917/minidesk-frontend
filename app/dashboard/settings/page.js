@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { getTokenFromCookie, removeTokenCookie } from "@/api/client";
 import { useDashboardStore } from "@/store/useDashboardStore";
+import ChangePassword from "@/components/settings/ChangePassword";
 import PageHeader from "@/components/ui/PageHeader";
 import { secondaryButton } from "@/components/ui/styles";
 
@@ -37,6 +38,10 @@ export default function SettingsPage() {
       <div className="mt-8 border-t border-line">
         <Row title="Account" text="The email you log in with.">
           <p className="break-words text-lg font-medium">{account || "Not available"}</p>
+        </Row>
+
+        <Row title="Password" text="You stay logged in on this device.">
+          <ChangePassword email={account} />
         </Row>
 
         <Row title="Theme" text="Saved on this device.">

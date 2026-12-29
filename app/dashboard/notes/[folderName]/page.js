@@ -3,7 +3,7 @@
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createNote, deleteNote, updateNote } from "@/api/notes.api";
-import { getFolderNotes } from "@/api/folders.api";
+import { getFolderNotes, NO_FOLDER } from "@/api/folders.api";
 import EmptyFolderNotesState from "@/components/notenested/EmptyFolderNotesState";
 import FolderNotesHeader from "@/components/notenested/FolderNotesHeader";
 import NoteCard from "@/components/notenested/NoteCard";
@@ -19,6 +19,8 @@ export default function FolderNotesPage() {
   const searchParams = useSearchParams();
   const folderName = decodeURIComponent(params.folderName || "");
   const folderId = searchParams.get("folderId");
+  // What notes are saved with: nothing when this page lists notes without a folder
+  const saveFolderId = folderId === NO_FOLDER ? null : folderId;
 
   const [notes, setNotes] = useState([]);
   const [cursor, setCursor] = useState(null);
@@ -101,10 +103,10 @@ export default function FolderNotesPage() {
 
     try {
       if (editingId) {
-        const updated = await updateNote(editingId, title, content, folderId);
+        const updated = await updateNote(editingId, title, content, saveFolderId);
         setNotes((prev) => prev.map((note) => (note.id === editingId ? updated : note)));
       } else {
-        const newNote = await createNote(title, content, folderId);
+        const newNote = await createNote(title, content, saveFolderId);
         setNotes((prev) => [newNote, ...prev]);
       }
       closeEditor();

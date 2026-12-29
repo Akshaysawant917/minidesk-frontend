@@ -52,6 +52,9 @@ export default function LoginScreen() {
 
   useEffect(() => {
     if (getTokenFromCookie()) router.replace('/dashboard');
+    else if (new URLSearchParams(window.location.search).has('expired')) {
+      setError('You’ve been logged out because your login expired. Log in again.');
+    }
   }, [router]);
 
   const change = (next) => {

@@ -48,5 +48,18 @@ apiClient.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
+  // The server needs this to know which day it is for the user
+  config.headers["X-Timezone"] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
   return config;
+});
+
+// When the saved login has expired, go back to the login page
+apiClient.interceptors.response.use(undefined, (error) => {
+  if (error?.response?.status === 401 && getTokenFromCookie()) {
+    removeTokenCookie();
+    window.location.assign("/login?expired=1");
+  }
+
+  return Promise.reject(error);
 });

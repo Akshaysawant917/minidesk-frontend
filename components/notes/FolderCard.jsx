@@ -1,27 +1,29 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 
-// Drawn as a paper folder: the back with its tab, a sheet that lifts on hover, and the front.
+// A small folder with its name underneath, like on a computer. The sheet inside lifts on hover.
 export default function FolderCard({ folder }) {
-  const back = "absolute bg-fg transition-colors group-hover:bg-soft dark:bg-[#454545] dark:group-hover:bg-soft";
-
   return (
     <Link
       href={`/dashboard/notes/${encodeURIComponent(folder.name)}?folderId=${folder.id}`}
-      className="group relative block rounded-3xl pt-12"
+      title={folder.name}
+      className="group flex flex-col items-center gap-2 rounded-2xl px-2 py-4 text-center transition-colors hover:bg-subtle"
     >
-      <span aria-hidden="true" className={`${back} left-0 top-0 h-10 w-2/5 rounded-t-2xl`} />
-      <span aria-hidden="true" className={`${back} inset-x-0 top-5 h-24 rounded-tr-3xl`} />
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-5 top-8 h-20 rounded-t-xl border border-line bg-canvas transition-transform duration-200 group-hover:-translate-y-2 motion-reduce:transition-none"
-      />
-      <span className="relative flex h-36 flex-col justify-between rounded-3xl border border-line bg-surface p-5">
-        <ArrowUpRight aria-hidden="true" className="h-6 w-6 self-end text-muted transition-colors group-hover:text-fg" />
-        <span className="line-clamp-2 break-words font-display text-2xl font-semibold leading-tight tracking-[-0.01em]">
-          {folder.name}
-        </span>
-      </span>
+      <svg viewBox="0 0 96 76" aria-hidden="true" className="w-20">
+        <path
+          d="M4 14a8 8 0 0 1 8-8h21a8 8 0 0 1 5.7 2.3l5.6 5.7H84a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8z"
+          className="fill-[#0f0f0f] dark:fill-[#6a6a6a]"
+        />
+        <rect
+          x="12"
+          y="20"
+          width="72"
+          height="40"
+          rx="4"
+          className="fill-white transition-transform duration-200 group-hover:-translate-y-1.5 motion-reduce:transition-none"
+        />
+        <rect x="4" y="28" width="88" height="44" rx="8" className="fill-[#333] dark:fill-[#9a9a9a]" />
+      </svg>
+      <span className="line-clamp-2 w-full break-words font-medium leading-snug">{folder.name}</span>
     </Link>
   );
 }

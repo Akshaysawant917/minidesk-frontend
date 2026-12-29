@@ -25,7 +25,9 @@ export default function AIPage() {
     setIsLoading(true);
 
     try {
-      const response = await apiClient.post("/ai/chat", { message: trimmed });
+      // Earlier messages let it understand follow-up questions
+      const history = messages.filter((item) => !item.failed).slice(-10).map(({ role, content }) => ({ role, content }));
+      const response = await apiClient.post("/ai/chat", { message: trimmed, history });
       setMessages((current) => [...current, { role: "assistant", content: response.data.answer || "" }]);
     } catch (err) {
       const content =

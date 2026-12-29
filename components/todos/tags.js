@@ -1,9 +1,7 @@
-export const tags = [
-  { value: "personal", label: "Personal" },
-  { value: "freelance", label: "Freelance" },
-  { value: "work", label: "Work" },
-  { value: "project1", label: "Project1" },
-];
+// Always offered. Tags the user makes are added to these.
+export const starterTags = ["personal", "freelance", "work", "project1"];
+
+export const MAX_TAG_LENGTH = 30;
 
 export const priorities = [
   { value: "high", label: "High" },
@@ -11,4 +9,5 @@ export const priorities = [
   { value: "low", label: "Low" },
 ];
 
-export const tagLabel = (value) => tags.find((tag) => tag.value === value)?.label || value;
+// Tags are saved in lowercase
+export const tagLabel = (tag) => tag.charAt(0).toUpperCase() + tag.slice(1);

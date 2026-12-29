@@ -2,11 +2,30 @@ import { Check, MoreVertical } from "lucide-react";
 import { iconButton } from "@/components/ui/styles";
 import { priorities, tagLabel } from "./tags";
 
-export default function TodoItem({ todo, onToggleDone, onMove, menuTodoId, setMenuTodoId }) {
+const menuItem = "w-full cursor-pointer rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-subtle";
+
+export default function TodoItem({ todo, onToggleDone, onMove, onEdit, onDelete, menuTodoId, setMenuTodoId, dragging, setDragging }) {
   const isMenuOpen = menuTodoId === todo.id;
 
+  const choose = (action) => {
+    setMenuTodoId(null);
+    action(todo);
+  };
+
   return (
-    <li className="flex items-start gap-1 rounded-2xl bg-canvas p-2 transition-colors hover:bg-subtle">
+    <li
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", todo.content); // Firefox needs some data to start a drag
+        setMenuTodoId(null);
+        setDragging(todo);
+      }}
+      onDragEnd={() => setDragging(null)}
+      className={`flex cursor-grab items-start gap-1 rounded-2xl bg-canvas p-2 transition hover:bg-subtle active:cursor-grabbing ${
+        dragging?.id === todo.id ? "opacity-40" : ""
+      }`}
+    >
       <button
         type="button"
         onClick={() => onToggleDone(todo)}
@@ -31,7 +50,7 @@ export default function TodoItem({ todo, onToggleDone, onMove, menuTodoId, setMe
         <button
           type="button"
           onClick={() => setMenuTodoId(isMenuOpen ? null : todo.id)}
-          aria-label={`Move "${todo.content}"`}
+          aria-label={`Options for "${todo.content}"`}
           aria-expanded={isMenuOpen}
           className={iconButton}
         >
@@ -40,6 +59,9 @@ export default function TodoItem({ todo, onToggleDone, onMove, menuTodoId, setMe
 
         {isMenuOpen && (
           <div className="absolute right-0 top-11 z-20 w-48 rounded-2xl border border-line bg-surface p-1.5 shadow-xl">
+            <button type="button" onClick={() => choose(onEdit)} className={menuItem}>
+              Edit
+            </button>
             {priorities
               .filter((priority) => priority.value !== todo.status)
               .map((priority) => (
@@ -47,11 +69,14 @@ export default function TodoItem({ todo, onToggleDone, onMove, menuTodoId, setMe
                   key={priority.value}
                   type="button"
                   onClick={() => onMove(todo, priority.value)}
-                  className="w-full cursor-pointer rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-subtle"
+                  className={menuItem}
                 >
                   Move to {priority.label.toLowerCase()}
                 </button>
               ))}
+            <button type="button" onClick={() => choose(onDelete)} className={menuItem}>
+              Delete
+            </button>
           </div>
         )}
       </div>

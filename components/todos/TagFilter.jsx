@@ -1,19 +1,19 @@
 import { pill } from "@/components/ui/styles";
-import { tags } from "./tags";
+import { tagLabel } from "./tags";
 
 // Tag filter shown above the columns.
-export default function TagFilter({ selectedTag, onSelect }) {
+export default function TagFilter({ tags, selectedTag, onSelect }) {
   return (
     <div role="group" aria-label="Show tasks tagged" className="flex flex-wrap gap-2">
-      {[{ value: "all", label: "All tasks" }, ...tags].map((tag) => (
+      {["all", ...tags].map((tag) => (
         <button
-          key={tag.value}
+          key={tag}
           type="button"
-          aria-pressed={selectedTag === tag.value}
-          onClick={() => onSelect(tag.value)}
-          className={pill(selectedTag === tag.value)}
+          aria-pressed={selectedTag === tag}
+          onClick={() => onSelect(tag)}
+          className={pill(selectedTag === tag)}
         >
-          {tag.label}
+          {tag === "all" ? "All tasks" : tagLabel(tag)}
         </button>
       ))}
     </div>

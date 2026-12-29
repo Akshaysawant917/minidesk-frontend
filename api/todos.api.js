@@ -27,10 +27,18 @@ export const createTodo = async (content, status, tag) => {
   return res.data;
 };
 
-export const moveTodo = async (id, status) => {
-  const res = await apiClient.patch(`/todos/${id}`, {
-    status,
-  });
+export const getTags = async () => {
+  const res = await apiClient.get("/todos/tags");
+  return res.data.tags;
+};
+
+export const updateTodo = async (id, changes) => {
+  const res = await apiClient.patch(`/todos/${id}`, changes);
+  return res.data;
+};
+
+export const deleteTodo = async (id) => {
+  const res = await apiClient.delete(`/todos/${id}`);
   return res.data;
 };
 
