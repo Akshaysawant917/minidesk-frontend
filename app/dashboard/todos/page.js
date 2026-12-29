@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getActiveTodos,
   getCompletedTodos,
@@ -9,26 +9,27 @@ import {
   toggleTodoDone,
 } from "@/api/todos.api";
 import CompletedTodosSection from "@/components/todos/CompletedTodosSection";
+import TagFilter from "@/components/todos/TagFilter";
 import TodoColumn from "@/components/todos/TodoColumn";
 import TodoForm from "@/components/todos/TodoForm";
 import TodoStats from "@/components/todos/TodoStats";
+import { tagLabel } from "@/components/todos/tags";
+import ErrorNote from "@/components/ui/ErrorNote";
+import PageHeader from "@/components/ui/PageHeader";
+import PageLoading from "@/components/ui/PageLoading";
+
+const withoutTodo = (lists, id) => ({
+  high: lists.high.filter((todo) => todo.id !== id),
+  medium: lists.medium.filter((todo) => todo.id !== id),
+  low: lists.low.filter((todo) => todo.id !== id),
+});
 
 export default function TodosPage() {
   // --------------------
   // STATE
   // --------------------
-  const [activeTodos, setActiveTodos] = useState({
-    high: [],
-    medium: [],
-    low: [],
-  });
-
-  const [completed, setCompleted] = useState({
-    items: [],
-    cursor: null,
-    hasMore: true,
-    loading: false,
-  });
+  const [activeTodos, setActiveTodos] = useState({ high: [], medium: [], low: [] });
+  const [completed, setCompleted] = useState({ items: [], cursor: null, hasMore: true, loading: false });
 
   const [text, setText] = useState("");
   const [status, setStatus] = useState("high");
@@ -37,144 +38,123 @@ export default function TodosPage() {
   const [menuTodoId, setMenuTodoId] = useState(null);
 
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
+  const latestLoad = useRef(0);
 
   // --------------------
   // LOADERS
   // --------------------
-  const loadActiveTodos = async (tagFilter = selectedTag) => {
-    const data = await getActiveTodos(tagFilter);
-    setActiveTodos({
-      high: data.high || [],
-      medium: data.medium || [],
-      low: data.low || [],
-    });
-  };
+  // Changing the tag keeps the page on screen and only swaps the lists.
+  const load = useCallback(async () => {
+    const thisLoad = ++latestLoad.current;
+    setLoadFailed(false);
 
-  const loadCompletedTodos = async () => {
-    const data = await getCompletedTodos();
-    setCompleted({
-      items: data.items || [],
-      cursor: data.nextCursor || null,
-      hasMore: data.hasMore,
-      loading: false,
-    });
-  };
+    try {
+      const [active, done] = await Promise.all([getActiveTodos(selectedTag), getCompletedTodos()]);
+      if (thisLoad !== latestLoad.current) return; // a newer tag was picked
+
+      setActiveTodos({
+        high: active.high || [],
+        medium: active.medium || [],
+        low: active.low || [],
+      });
+      setCompleted({
+        items: done.items || [],
+        cursor: done.nextCursor || null,
+        hasMore: done.hasMore,
+        loading: false,
+      });
+    } catch {
+      if (thisLoad === latestLoad.current) setLoadFailed(true);
+    } finally {
+      if (thisLoad === latestLoad.current) setLoading(false);
+    }
+  }, [selectedTag]);
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        setLoading(true);
-        await Promise.all([
-          loadActiveTodos(selectedTag),
-          loadCompletedTodos(),
-        ]);
-      } catch {
-        setError("Failed to load todos");
-      } finally {
-        setLoading(false);
-      }
-    };
-
     load();
-  }, [selectedTag]);
+  }, [load]);
 
   // --------------------
   // ACTIONS
   // --------------------
-  const handleCreate = async (e) => {
-    e?.preventDefault();
-    if (!text.trim()) return;
+  const handleCreate = async (event) => {
+    event?.preventDefault();
+    if (!text.trim() || creating) return;
 
     setCreating(true);
     setError("");
 
     try {
       const todo = await createTodo(text, status, tag);
+      const list = ["high", "medium"].includes(todo.status) ? todo.status : "low";
+      setActiveTodos((prev) => ({ ...prev, [list]: [todo, ...prev[list]] }));
 
-      setActiveTodos((prev) => {
-        const statusKey = todo.status === "high" ? "high" : todo.status === "medium" ? "medium" : "low";
-        return {
-          ...prev,
-          [statusKey]: [todo, ...prev[statusKey]],
-        };
-      });
+      // Don't let the tag filter hide the task that was just added
+      if (selectedTag !== "all" && selectedTag !== tag) setSelectedTag("all");
 
       setText("");
       setStatus("high");
       setTag("personal");
     } catch {
-      setError("Failed to create todo");
+      setError("Couldn’t add the task. Try again.");
     } finally {
       setCreating(false);
     }
   };
 
   const handleMove = async (todo, targetStatus) => {
-    if (!targetStatus || targetStatus === todo.status) return;
+    setMenuTodoId(null);
+    setError("");
 
     try {
-      const updatedTodo = await moveTodo(todo.id, targetStatus);
-      const mergedTodo = { ...todo, ...updatedTodo, status: targetStatus };
-
+      await moveTodo(todo.id, targetStatus);
       setActiveTodos((prev) => {
-        const nextState = {
-          high: prev.high.filter((t) => t.id !== todo.id),
-          medium: prev.medium.filter((t) => t.id !== todo.id),
-          low: prev.low.filter((t) => t.id !== todo.id),
-        };
-
-        nextState[targetStatus] = [mergedTodo, ...nextState[targetStatus]];
-        return nextState;
+        const next = withoutTodo(prev, todo.id);
+        next[targetStatus] = [{ ...todo, status: targetStatus }, ...next[targetStatus]];
+        return next;
       });
-
-      setMenuTodoId(null);
     } catch {
-      setError("Failed to move todo");
+      setError("Couldn’t move the task. Try again.");
     }
   };
 
   const handleToggleDone = async (todo) => {
+    setError("");
+
     try {
       await toggleTodoDone(todo.id, true);
-
-      // remove from active
-      setActiveTodos((prev) => ({
-        high: prev.high.filter((t) => t.id !== todo.id),
-        medium: prev.medium.filter((t) => t.id !== todo.id),
-        low: prev.low.filter((t) => t.id !== todo.id),
-      }));
-
-      // add to completed (top)
+      setActiveTodos((prev) => withoutTodo(prev, todo.id));
       setCompleted((prev) => ({
         ...prev,
-        items: [{ ...todo, completed: true }, ...prev.items],
+        items: [{ ...todo, completed: true }, ...prev.items.filter((item) => item.id !== todo.id)],
       }));
     } catch {
-      setError("Failed to update todo");
+      setError("Couldn’t mark the task as done. Try again.");
     }
   };
 
   const loadMoreCompleted = async () => {
     if (!completed.hasMore || completed.loading) return;
 
+    setError("");
     setCompleted((prev) => ({ ...prev, loading: true }));
 
-    const data = await getCompletedTodos(completed.cursor);
-
-    setCompleted((prev) => ({
-      items: [...prev.items, ...data.items],
-      cursor: data.nextCursor,
-      hasMore: data.hasMore,
-      loading: false,
-    }));
+    try {
+      const data = await getCompletedTodos(completed.cursor);
+      setCompleted((prev) => ({
+        items: [...prev.items, ...data.items],
+        cursor: data.nextCursor,
+        hasMore: data.hasMore,
+        loading: false,
+      }));
+    } catch {
+      setCompleted((prev) => ({ ...prev, loading: false }));
+      setError("Couldn’t load more finished tasks. Try again.");
+    }
   };
-
-  const totalHigh = activeTodos.high.length;
-  const totalMedium = activeTodos.medium.length;
-  const totalLow = activeTodos.low.length;
-  const totalCompleted = completed.items.length;
 
   useEffect(() => {
     const handleOutsideClick = () => setMenuTodoId(null);
@@ -185,35 +165,27 @@ export default function TodosPage() {
   // --------------------
   // RENDER
   // --------------------
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto"></div>
-          <p className="text-app/60">Loading your tasks...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoading label="Loading your tasks" />;
+
+  const { high, medium, low } = activeTodos;
+  const totalOpen = high.length + medium.length + low.length;
+  const headline = totalOpen === 0 ? "Nothing to do" : `${totalOpen} ${totalOpen === 1 ? "task" : "tasks"} to do`;
+
+  const columnProps = {
+    onToggleDone: handleToggleDone,
+    onMove: handleMove,
+    menuTodoId,
+    setMenuTodoId,
+  };
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold text-primary mb-2">Tasks</h2>
-          <p className="text-app/60">Prioritize and focus on what matters</p>
-        </div>
-
-
-
-        <TodoStats
-          totalHigh={totalHigh}
-          totalMedium={totalMedium}
-          totalLow={totalLow}
-          totalCompleted={totalCompleted}
-        />
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title={loadFailed ? "Your tasks" : headline}
+        text={selectedTag === "all" ? "Start with the high ones." : `Tagged ${tagLabel(selectedTag)}`}
+      >
+        {!loadFailed && <TodoStats totalHigh={high.length} totalMedium={medium.length} totalLow={low.length} />}
+      </PageHeader>
 
       <TodoForm
         text={text}
@@ -224,76 +196,51 @@ export default function TodosPage() {
         setStatus={setStatus}
         handleCreate={handleCreate}
         creating={creating}
-        error={error}
       />
 
-      <div className="flex justify-end">
-        <div className="flex items-center gap-3">
-          <label className="text-sm text-app/60">Filter</label>
-          <select
-            value={selectedTag}
-            onChange={(e) => setSelectedTag(e.target.value)}
-            className="bg-app border border-app rounded-lg px-3 py-2 text-app focus:outline-none focus:border-primary transition-colors cursor-pointer"
-          >
-            <option value="all">All</option>
-            <option value="personal">Personal</option>
-            <option value="freelance">Freelance</option>
-            <option value="work">Work</option>
-            <option value="project1">Project1</option>
-          </select>
-        </div>
-      </div>
+      {error && <ErrorNote>{error}</ErrorNote>}
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        <TodoColumn
-          title="High Priority"
-          subtitle="What matters now"
-          count={totalHigh}
-          tone="high"
-          emptyTitle="No high priority tasks"
-          emptyHint="You're all clear! ✨"
-          todos={activeTodos.high}
-          onToggleDone={handleToggleDone}
-          onMove={handleMove}
-          menuTodoId={menuTodoId}
-          setMenuTodoId={setMenuTodoId}
-        />
+      <TagFilter selectedTag={selectedTag} onSelect={setSelectedTag} />
 
-        <TodoColumn
-          title="Medium Priority"
-          subtitle="For another time"
-          count={totalMedium}
-          tone="medium"
-          emptyTitle="No medium priority tasks"
-          emptyHint="Keep it clear 🎯"
-          todos={activeTodos.medium}
-          onToggleDone={handleToggleDone}
-          onMove={handleMove}
-          menuTodoId={menuTodoId}
-          setMenuTodoId={setMenuTodoId}
-        />
+      {loadFailed ? (
+        <ErrorNote onRetry={load}>Couldn’t load your tasks.</ErrorNote>
+      ) : (
+        <>
+          <div className="grid items-start gap-4 lg:grid-cols-3">
+            <TodoColumn
+              title="High"
+              subtitle="What matters now"
+              tone="high"
+              emptyText="Nothing urgent. You’re all clear."
+              todos={high}
+              {...columnProps}
+            />
+            <TodoColumn
+              title="Medium"
+              subtitle="Next in line"
+              tone="medium"
+              emptyText="No medium priority tasks."
+              todos={medium}
+              {...columnProps}
+            />
+            <TodoColumn
+              title="Low"
+              subtitle="When you have time"
+              tone="low"
+              emptyText="No low priority tasks."
+              todos={low}
+              {...columnProps}
+            />
+          </div>
 
-        <TodoColumn
-          title="Low Priority"
-          subtitle="When you have time"
-          count={totalLow}
-          tone="low"
-          emptyTitle="No low priority tasks"
-          emptyHint="Nice and clear! 🌟"
-          todos={activeTodos.low}
-          onToggleDone={handleToggleDone}
-          onMove={handleMove}
-          menuTodoId={menuTodoId}
-          setMenuTodoId={setMenuTodoId}
-        />
-      </div>
-
-      <CompletedTodosSection
-        items={completed.items}
-        hasMore={completed.hasMore}
-        loading={completed.loading}
-        onLoadMore={loadMoreCompleted}
-      />
+          <CompletedTodosSection
+            items={completed.items}
+            hasMore={completed.hasMore}
+            loading={completed.loading}
+            onLoadMore={loadMoreCompleted}
+          />
+        </>
+      )}
     </div>
   );
 }

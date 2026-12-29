@@ -1,73 +1,79 @@
-export default function JobFormModal({
-  show,
-  editing,
-  company,
-  setCompany,
-  role,
-  setRole,
-  location,
-  setLocation,
-  source,
-  setSource,
-  status,
-  setStatus,
-  notes,
-  setNotes,
-  salary,
-  setSalary,
-  applicationDate,
-  setApplicationDate,
-  interviewDate,
-  setInterviewDate,
-  error,
-  saving,
-  onSubmit,
-  onCancel,
-  onCloseBackdrop,
-}) {
+import Modal from "@/components/ui/Modal";
+import ErrorNote from "@/components/ui/ErrorNote";
+import { field, primaryButton, secondaryButton } from "@/components/ui/styles";
+import { statuses } from "./jobStatus";
+
+function Field({ label, optional, children }) {
+  return (
+    <label className="block">
+      <span className="mb-2 block font-medium">
+        {label} {optional && <span className="font-normal text-muted">(optional)</span>}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+export default function JobFormModal({ show, editing, form, onChange, canSave, error, saving, onSubmit, onClose }) {
   if (!show) return null;
 
+  const input = (name) => ({
+    value: form[name],
+    onChange: (event) => onChange(name, event.target.value),
+    className: field,
+  });
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/40" onClick={onCloseBackdrop} />
-      <div className="relative w-full max-w-2xl bg-white dark:bg-[#0b1220] rounded-lg p-6 shadow-lg z-10">
-        <h3 className="font-semibold text-primary mb-3">{editing ? "Edit Job" : "Add Job"}</h3>
-        <form onSubmit={onSubmit} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <input placeholder="Company" value={company} onChange={(e) => setCompany(e.target.value)} className="p-3 border rounded" />
-            <input placeholder="Role" value={role} onChange={(e) => setRole(e.target.value)} className="p-3 border rounded" />
-            <input placeholder="Location" value={location} onChange={(e) => setLocation(e.target.value)} className="p-3 border rounded" />
-            <input placeholder="Source" value={source} onChange={(e) => setSource(e.target.value)} className="p-3 border rounded" />
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className="p-3 border rounded">
-              <option value="applied">Applied</option>
-              <option value="interviewing">Interviewing</option>
-              <option value="offer">Offer</option>
-              <option value="offer_accepted">Offer Accepted</option>
-              <option value="offer_rejected">Offer Rejected</option>
-              <option value="rejected">Rejected</option>
+    <Modal title={editing ? "Edit job" : "Add job"} onClose={onClose} width="max-w-2xl" closeOnBackdrop={false}>
+      <form onSubmit={onSubmit} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Company">
+            <input data-autofocus {...input("company")} />
+          </Field>
+          <Field label="Role">
+            <input {...input("role")} />
+          </Field>
+          <Field label="Location">
+            <input {...input("location")} />
+          </Field>
+          <Field label="Where you found it">
+            <input placeholder="LinkedIn, a friend..." {...input("source")} />
+          </Field>
+          <Field label="Status">
+            <select {...input("status")}>
+              {statuses.map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
             </select>
-            <input placeholder="Salary" value={salary} onChange={(e) => setSalary(e.target.value)} className="p-3 border rounded" />
-            <div className="col-span-1">
-              <label className="text-sm text-app/60 block mb-1">Application date <span className="text-xs text-app/40">(optional)</span></label>
-              <input type="date" aria-label="Application date" value={applicationDate} onChange={(e) => setApplicationDate(e.target.value)} className="w-full p-3 border rounded" />
-            </div>
+          </Field>
+          <Field label="Salary" optional>
+            <input {...input("salary")} />
+          </Field>
+          <Field label="Applied on" optional>
+            <input type="date" {...input("applicationDate")} />
+          </Field>
+          <Field label="Interview on" optional>
+            <input type="date" {...input("interviewDate")} />
+          </Field>
+        </div>
 
-            <div className="col-span-1">
-              <label className="text-sm text-app/60 block mb-1">Interview date <span className="text-xs text-app/40">(optional)</span></label>
-              <input type="date" aria-label="Interview date" value={interviewDate} onChange={(e) => setInterviewDate(e.target.value)} className="w-full p-3 border rounded" />
-            </div>
-          </div>
+        <Field label="Notes">
+          <textarea rows={3} {...input("notes")} className={`${field} resize-none`} />
+        </Field>
 
-          <textarea placeholder="Notes (required)" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full p-3 border rounded h-28" />
+        {error && <ErrorNote>{error}</ErrorNote>}
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
-
-          <div className="flex gap-3">
-            <button type="submit" disabled={saving || !company.trim() || !role.trim() || !location.trim() || !source.trim() || !status.trim() || !notes.trim()} className="bg-primary text-secondary px-4 py-2 rounded">{saving ? "Saving..." : editing ? "Update Job" : "Add Job"}</button>
-            <button type="button" onClick={onCancel} className="px-4 py-2 rounded border">Cancel</button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} className={secondaryButton}>
+            Cancel
+          </button>
+          <button type="submit" disabled={saving || !canSave} className={primaryButton}>
+            {saving ? "Saving..." : "Save job"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

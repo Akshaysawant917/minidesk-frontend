@@ -1,42 +1,117 @@
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+"use client";
 
-export default function TaskProgressChart({ chartRange, setChartRange, trend, chartLoading }) {
+import { useState } from "react";
+import Panel from "./Panel";
+
+const ranges = [
+  ["7d", "7 days"],
+  ["30d", "30 days"],
+];
+
+// The API returns one count per day, oldest first and ending today.
+const withDates = (trend) =>
+  trend.map((item, index) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (trend.length - 1 - index));
+    return { count: item.count, date };
+  });
+
+const longDate = (date) => date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+export default function TaskProgressChart({ chartRange, setChartRange, trend, chartLoading, failed }) {
+  const [hovered, setHovered] = useState(null);
+  const days = withDates(trend);
+  const total = days.reduce((sum, day) => sum + day.count, 0);
+  const max = Math.max(...days.map((day) => day.count), 1);
+  const month = days.length > 7;
+
+  const axisLabel = (day, index) => {
+    if (!month) return day.date.toLocaleDateString("en-US", { weekday: "short" });
+    return (days.length - 1 - index) % 7 === 0
+      ? day.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+      : "";
+  };
+
   return (
-    <div className="rounded-2xl border border-app bg-app p-5">
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <h3 className="text-xl font-semibold text-primary">Task progress</h3>
-        <div className="inline-flex rounded-lg border border-app bg-secondary p-1">
-          {['7d', '30d'].map((range) => (
+    <Panel
+      title="Tasks finished"
+      action={
+        <div role="group" aria-label="Time range" className="flex shrink-0 rounded-full bg-subtle p-1">
+          {ranges.map(([range, label]) => (
             <button
               key={range}
               type="button"
+              aria-pressed={chartRange === range}
               onClick={() => setChartRange(range)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
-                chartRange === range ? "bg-primary text-secondary" : "text-app/70"
+              className={`cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 font-medium transition-colors sm:px-4 ${
+                chartRange === range ? "bg-fg text-surface" : "text-muted hover:text-fg"
               }`}
             >
-              {range === "7d" ? "7 days" : "30 days"}
+              {label}
             </button>
           ))}
         </div>
-      </div>
-
+      }
+    >
       {chartLoading ? (
-        <div className="h-64 flex items-center justify-center text-app/50 text-sm">Loading chart...</div>
-      ) : trend.length === 0 ? (
-        <div className="h-64 flex items-center justify-center text-app/50 text-sm">No data yet</div>
+        <div className="h-80 animate-pulse rounded-2xl bg-subtle motion-reduce:animate-none" />
+      ) : failed ? (
+        <p className="flex h-80 items-center justify-center rounded-2xl bg-subtle px-6 text-center text-muted">
+          Couldn’t load this chart. Refresh the page to try again.
+        </p>
       ) : (
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={trend}>
-              <XAxis dataKey="date" tickLine={false} axisLine={false} fontSize={11} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} />
-              <Tooltip />
-              <Line type="monotone" dataKey="count" stroke="#8b5cf6" strokeWidth={3} dot={{ r: 3 }} />
-            </LineChart>
-          </ResponsiveContainer>
+        <div className="flex h-80 flex-col">
+          <p aria-hidden="true" className="flex items-baseline gap-2.5">
+            <span className="font-display text-5xl font-semibold tracking-[-0.03em]">
+              {hovered === null ? total : days[hovered]?.count}
+            </span>
+            <span className="text-muted">
+              {hovered === null ? `in the last ${days.length} days` : days[hovered] && longDate(days[hovered].date)}
+            </span>
+          </p>
+
+          <div
+            aria-hidden="true"
+            className="mt-5 flex min-h-0 flex-1 border-b border-line"
+            onPointerLeave={() => setHovered(null)}
+          >
+            {days.map((day, index) => (
+              <div
+                key={index}
+                onPointerEnter={() => setHovered(index)}
+                className="flex flex-1 items-end justify-center px-px"
+              >
+                <div
+                  className={`w-full rounded-t transition-opacity ${day.count ? "bg-fg" : "bg-line"} ${month ? "max-w-4" : "max-w-12"} ${
+                    hovered !== null && hovered !== index ? "opacity-35" : ""
+                  }`}
+                  style={{ height: day.count ? `${(day.count / max) * 100}%` : "2px" }}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div aria-hidden="true" className="mt-2 flex text-sm text-muted">
+            {days.map((day, index) => (
+              <span key={index} className="flex h-5 flex-1 justify-center whitespace-nowrap">
+                <span className={month ? "w-0 overflow-visible [direction:rtl]" : ""}>{axisLabel(day, index)}</span>
+              </span>
+            ))}
+          </div>
+
+          <table className="sr-only">
+            <caption>Tasks finished per day</caption>
+            <tbody>
+              {days.map((day, index) => (
+                <tr key={index}>
+                  <th scope="row">{longDate(day.date)}</th>
+                  <td>{day.count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
-    </div>
+    </Panel>
   );
 }

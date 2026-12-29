@@ -1,48 +1,58 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUp, Sparkles } from "lucide-react";
 
-export default function AskMiniDeskCard({ value, onChange, onSubmit }) {
+const suggestions = ["What did I work on this week?", "What are my pending tasks?", "Summarize my recent work"];
+
+export default function AskMiniDeskCard({ value, onChange, onAsk }) {
   return (
-    <section className="relative overflow-hidden rounded-[28px] border border-primary/20 bg-[radial-gradient(circle_at_top_left,_rgba(15,23,42,0.06),_transparent_42%),linear-gradient(135deg,#111827_0%,#1f2937_45%,#0f172a_100%)] p-4 shadow-[0_24px_60px_-32px_rgba(15,23,42,0.9)] ring-1 ring-white/10 sm:p-5">
-      <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 blur-3xl" />
-      <div className="absolute -bottom-12 left-6 h-28 w-28 rounded-full bg-indigo-400/20 blur-3xl" />
+    <section className="flex flex-col justify-between gap-8 rounded-3xl bg-night p-5 text-mist sm:p-8 dark:border dark:border-line">
+      <h2 className="flex items-center gap-3 font-display text-2xl font-semibold tracking-[-0.02em] sm:text-4xl">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-night">
+          <Sparkles className="h-5 w-5" aria-hidden="true" />
+        </span>
+        What do you want to know?
+      </h2>
 
-      <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-white shadow-inner ring-1 ring-white/15">
-            <ArrowUpRight className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">Ask MiniDesk</p>
-            <p className="mt-1 text-sm text-slate-200">Get quick answers from your workspace</p>
-            <label htmlFor="ask-minidesk" className="sr-only">Ask MiniDesk</label>
-          </div>
-        </div>
-
-        <div className="flex w-full items-center gap-2 rounded-2xl border border-white/10 bg-white/10 px-2 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-sm sm:max-w-xl sm:flex-1">
+      <div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onAsk(value);
+          }}
+          className="flex items-center gap-2 rounded-2xl border border-white/20 bg-raised p-2 focus-within:border-white"
+        >
+          <label htmlFor="ask-minidesk" className="sr-only">
+            Ask MiniDesk
+          </label>
           <input
             id="ask-minidesk"
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                onSubmit();
-              }
-            }}
-            placeholder="Ask MiniDesk anything..."
-            className="w-full bg-transparent px-3 py-2.5 text-sm text-white placeholder:text-slate-300/80 focus:outline-none"
+            placeholder="Ask about your tasks, notes or work logs"
+            autoComplete="off"
+            className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-lg text-white outline-none placeholder:text-haze"
           />
-
           <button
-            type="button"
-            onClick={onSubmit}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white text-slate-900 shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl"
+            type="submit"
             aria-label="Ask MiniDesk"
+            className="grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-xl bg-white text-night transition-colors hover:bg-haze"
           >
-            <ArrowUpRight className="h-4 w-4" />
+            <ArrowUp className="h-5 w-5" />
           </button>
+        </form>
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          {suggestions.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onClick={() => onAsk(suggestion)}
+              className="cursor-pointer rounded-full border border-white/20 px-4 py-2 text-left text-mist transition-colors hover:border-white hover:text-white"
+            >
+              {suggestion}
+            </button>
+          ))}
         </div>
       </div>
     </section>

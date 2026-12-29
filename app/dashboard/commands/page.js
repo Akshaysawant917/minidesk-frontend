@@ -1,31 +1,41 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Plus, Terminal } from "lucide-react";
 import { saveCommand, getCommands, deleteCommand } from "@/api/commands.api";
 import CommandsHeader from "@/components/commands/CommandsHeader";
 import CommandModal from "@/components/commands/CommandModal";
 import CommandList from "@/components/commands/CommandList";
+import ConfirmDelete from "@/components/ui/ConfirmDelete";
+import EmptyState from "@/components/ui/EmptyState";
+import ErrorNote from "@/components/ui/ErrorNote";
+import LoadMore from "@/components/ui/LoadMore";
+import PageLoading from "@/components/ui/PageLoading";
+import { primaryButton } from "@/components/ui/styles";
 
 export default function CommandsPage() {
   const [commands, setCommands] = useState([]);
   const [cursor, setCursor] = useState(null);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [commandText, setCommandText] = useState("");
   const [copied, setCopied] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [deletingCommand, setDeletingCommand] = useState(null);
 
   const loadCommands = async () => {
+    setLoadFailed(false);
     try {
       const data = await getCommands({ limit: 30 });
       setCommands(data.items || []);
       setCursor(data.nextCursor);
       setHasMore(data.hasMore);
-    } catch (e) {
-      setError("Failed to load commands");
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -38,72 +48,74 @@ export default function CommandsPage() {
   const loadMore = async () => {
     if (!hasMore || loadingMore) return;
     setLoadingMore(true);
+    setError("");
     try {
       const data = await getCommands({ limit: 30, cursor });
-      setCommands((p) => [...p, ...(data.items || [])]);
+      setCommands((prev) => [...prev, ...(data.items || [])]);
       setCursor(data.nextCursor);
       setHasMore(data.hasMore);
     } catch {
-      setError("Failed to load more commands");
+      setError("Couldn’t load more commands. Try again.");
     } finally {
       setLoadingMore(false);
     }
   };
 
-  const handleSave = async (e) => {
-    e?.preventDefault();
+  const openModal = () => {
+    setError("");
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setError("");
+  };
+
+  const handleSave = async (event) => {
+    event?.preventDefault();
     if (!commandText.trim()) return;
 
     setSaving(true);
     setError("");
 
     try {
-      const cmd = await saveCommand(commandText);
-      setCommands((p) => [cmd, ...p]);
+      const command = await saveCommand(commandText);
+      setCommands((prev) => [command, ...prev]);
       setCommandText("");
-      setIsModalOpen(false);
+      closeModal();
     } catch {
-      setError("Failed to save command");
+      setError("Couldn’t save the command. Try again.");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm("Delete this command?")) return;
-
+  const handleDelete = async () => {
+    setError("");
     try {
-      await deleteCommand(id);
-      setCommands((p) => p.filter((c) => c.id !== id));
+      await deleteCommand(deletingCommand.id);
+      setCommands((prev) => prev.filter((command) => command.id !== deletingCommand.id));
     } catch {
-      setError("Failed to delete command");
+      setError("Couldn’t delete the command. Try again.");
     }
   };
 
   const copyToClipboard = async (text, id) => {
+    setError("");
     try {
       await navigator.clipboard.writeText(text);
       setCopied(id);
-      setTimeout(() => setCopied(null), 2000);
+      setTimeout(() => setCopied((current) => (current === id ? null : current)), 2000);
     } catch {
-      setError("Failed to copy to clipboard");
+      setError("Couldn’t copy. Select the command and copy it yourself.");
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto"></div>
-          <p className="text-app/60">Loading commands...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoading label="Loading your commands" />;
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      <CommandsHeader onAddCommand={() => setIsModalOpen(true)} />
+    <div className="space-y-6">
+      <CommandsHeader onAddCommand={openModal} />
 
       <CommandModal
         isOpen={isModalOpen}
@@ -112,40 +124,41 @@ export default function CommandsPage() {
         error={error}
         saving={saving}
         onSubmit={handleSave}
-        onClose={() => {
-          setIsModalOpen(false);
-          setError("");
-        }}
+        onClose={closeModal}
       />
 
-      <div className="flex items-center justify-between text-sm text-app/50">
-        <span>{commands.length} commands</span>
-      </div>
+      {error && !isModalOpen && <ErrorNote>{error}</ErrorNote>}
 
-      <CommandList
-        commands={commands}
-        copied={copied}
-        onCopy={copyToClipboard}
-        onDelete={handleDelete}
-      />
-
-      {hasMore && (
-        <div className="flex justify-center pt-2">
-          <button
-            onClick={loadMore}
-            disabled={loadingMore}
-            className="flex items-center gap-2 px-6 py-3 bg-secondary hover:bg-app border border-app rounded-lg text-app/80 hover:text-primary font-medium transition-all disabled:opacity-50"
-          >
-            {loadingMore ? (
-              <>
-                <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></div>
-                <span>Loading...</span>
-              </>
-            ) : (
-              <span>Load More Commands</span>
-            )}
+      {loadFailed ? (
+        <ErrorNote onRetry={loadCommands}>Couldn’t load your commands.</ErrorNote>
+      ) : commands.length === 0 ? (
+        <EmptyState
+          icon={Terminal}
+          title="No commands yet"
+          text="Save the ones you keep looking up, then copy them with one click."
+        >
+          <button type="button" onClick={openModal} className={primaryButton}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add command
           </button>
-        </div>
+        </EmptyState>
+      ) : (
+        <CommandList commands={commands} copied={copied} onCopy={copyToClipboard} onDelete={setDeletingCommand} />
+      )}
+
+      {hasMore && !loadFailed && (
+        <LoadMore loading={loadingMore} onClick={loadMore}>
+          Show more commands
+        </LoadMore>
+      )}
+
+      {deletingCommand && (
+        <ConfirmDelete
+          title="Delete this command?"
+          name={deletingCommand.command}
+          onDelete={handleDelete}
+          onClose={() => setDeletingCommand(null)}
+        />
       )}
     </div>
   );

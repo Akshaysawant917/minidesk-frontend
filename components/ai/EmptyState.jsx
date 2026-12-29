@@ -1,5 +1,3 @@
-import { Sparkles } from "lucide-react";
-
 const promptSuggestions = [
   "What did I work on this week?",
   "What are my pending tasks?",
@@ -9,27 +7,27 @@ const promptSuggestions = [
 
 export default function EmptyState({ onSelectPrompt }) {
   return (
-    <div className="flex min-h-[60vh] items-center justify-center px-4 py-10">
-      <div className="w-full max-w-2xl text-center">
-        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-primary">
-          <Sparkles className="h-7 w-7" />
-        </div>
+    <div className="my-auto py-8">
+      <h1 className="max-w-2xl font-display text-5xl font-semibold leading-[0.95] tracking-[-0.04em] sm:text-7xl">
+        Ask your desk anything
+      </h1>
+      <p className="mt-5 max-w-xl text-lg text-muted">
+        MiniDesk reads your tasks, notes, work logs and jobs, then answers from them.
+      </p>
 
-        <h2 className="text-2xl font-semibold tracking-tight text-app">How can I help?</h2>
-
-        <div className="mt-7 grid gap-3 text-left sm:grid-cols-2">
-          {promptSuggestions.map((suggestion) => (
+      <ul className="mt-10 grid gap-3 sm:grid-cols-2">
+        {promptSuggestions.map((suggestion) => (
+          <li key={suggestion}>
             <button
-              key={suggestion}
               type="button"
               onClick={() => onSelectPrompt(suggestion)}
-              className="rounded-xl border border-app bg-secondary/20 px-4 py-3 text-sm text-app/80 transition-colors hover:border-primary/30 hover:bg-secondary/40 hover:text-primary"
+              className="h-full w-full cursor-pointer rounded-2xl border border-line bg-surface px-5 py-4 text-left text-lg font-medium transition-colors hover:border-fg hover:bg-fg hover:text-surface"
             >
               {suggestion}
             </button>
-          ))}
-        </div>
-      </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

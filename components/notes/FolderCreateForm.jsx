@@ -1,45 +1,43 @@
-import { FolderOpen, Plus, X } from "lucide-react";
+import Modal from "@/components/ui/Modal";
+import ErrorNote from "@/components/ui/ErrorNote";
+import { field, primaryButton, secondaryButton } from "@/components/ui/styles";
 
-export default function FolderCreateForm({
-  folderName,
-  setFolderName,
-  creatingFolder,
-  onCreate,
-  onCancel,
-}) {
+export default function FolderCreateForm({ folderName, setFolderName, creatingFolder, error, onCreate, onCancel }) {
   return (
-    <div className="bg-app border border-app rounded-xl p-4 max-w-lg">
-      <div className="flex items-center gap-2 mb-3">
-        <FolderOpen className="w-4 h-4 text-primary" />
-        <h3 className="font-semibold text-primary">Create folder</h3>
-      </div>
+    <Modal title="New folder" onClose={onCancel} width="max-w-md" closeOnBackdrop={false}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onCreate();
+        }}
+        className="space-y-4"
+      >
+        <div>
+          <label htmlFor="folder-name" className="mb-2 block font-medium">
+            Folder name
+          </label>
+          <input
+            id="folder-name"
+            data-autofocus
+            type="text"
+            value={folderName}
+            onChange={(event) => setFolderName(event.target.value)}
+            autoComplete="off"
+            className={field}
+          />
+        </div>
 
-      <input
-        type="text"
-        value={folderName}
-        onChange={(e) => setFolderName(e.target.value)}
-        placeholder="Folder name"
-        className="w-full bg-secondary border border-app rounded-lg p-3 text-app placeholder:text-app/40 focus:outline-none focus:border-primary"
-      />
+        {error && <ErrorNote>{error}</ErrorNote>}
 
-      <div className="flex items-center gap-3 mt-3">
-        <button
-          type="button"
-          onClick={onCreate}
-          disabled={!folderName.trim() || creatingFolder}
-          className="rounded-lg bg-primary text-secondary px-4 py-2.5 font-medium disabled:opacity-50 cursor-pointer"
-        >
-          {creatingFolder ? "Creating..." : "Create"}
-        </button>
-
-        <button
-          type="button"
-          onClick={onCancel}
-          className="p-2 rounded-lg border border-app cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-    </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={onCancel} className={secondaryButton}>
+            Cancel
+          </button>
+          <button type="submit" disabled={!folderName.trim() || creatingFolder} className={primaryButton}>
+            {creatingFolder ? "Creating..." : "Create folder"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

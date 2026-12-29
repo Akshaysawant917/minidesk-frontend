@@ -1,3 +1,5 @@
+import { Sparkles } from "lucide-react";
+
 const escapeHtml = (value) =>
   value
     .replace(/&/g, "&amp;")
@@ -47,26 +49,33 @@ const formatMarkdownLikeText = (content) => {
 };
 
 export default function ChatMessage({ message }) {
-  const isUser = message.role === "user";
+  if (message.role === "user") {
+    return (
+      <div className="flex justify-end">
+        <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-3xl rounded-br-md bg-fg px-5 py-3.5 text-lg leading-7 text-surface">
+          {message.content}
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div
-        className={`max-w-[85%] rounded-2xl border px-4 py-3 shadow-sm ${
-          isUser
-            ? "border-primary bg-primary text-secondary"
-            : "border-app bg-secondary/30 text-app"
+    <div className="flex items-start gap-4">
+      <span
+        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${
+          message.failed ? "bg-subtle text-muted" : "bg-fg text-surface"
         }`}
       >
-        {isUser ? (
-          <p className="whitespace-pre-wrap break-words text-sm leading-7">{message.content}</p>
-        ) : (
-          <div
-            className="space-y-2 text-sm leading-7 [&_p]:mb-1 [&_ul]:my-2 [&_li]:mb-1 [&_strong]:font-semibold [&_em]:italic [&_code]:rounded [&_code]:bg-primary/10 [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[11px]"
-            dangerouslySetInnerHTML={{ __html: formatMarkdownLikeText(message.content) }}
-          />
-        )}
-      </div>
+        <Sparkles className="h-5 w-5" aria-hidden="true" />
+      </span>
+      {message.failed ? (
+        <p className="min-w-0 break-words pt-1.5 text-lg leading-7 text-red-700 dark:text-red-400">{message.content}</p>
+      ) : (
+        <div
+          className="min-w-0 flex-1 space-y-3 break-words pt-1.5 text-lg leading-8 [&_code]:rounded-md [&_code]:bg-subtle [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-base [&_em]:italic [&_li]:mb-1.5 [&_li]:marker:text-muted [&_strong]:font-semibold"
+          dangerouslySetInnerHTML={{ __html: formatMarkdownLikeText(message.content) }}
+        />
+      )}
     </div>
   );
 }

@@ -1,45 +1,71 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 import { createJob, getJobs, updateJob, deleteJob } from "@/api/jobs.api";
 import EmptyJobsState from "@/components/jobs/EmptyJobsState";
 import JobCardList from "@/components/jobs/JobCardList";
 import JobFormModal from "@/components/jobs/JobFormModal";
 import JobTable from "@/components/jobs/JobTable";
+import { hasDate } from "@/components/jobs/jobStatus";
+import ConfirmDelete from "@/components/ui/ConfirmDelete";
+import ErrorNote from "@/components/ui/ErrorNote";
+import LoadMore from "@/components/ui/LoadMore";
+import PageHeader from "@/components/ui/PageHeader";
+import PageLoading from "@/components/ui/PageLoading";
+import { pill, primaryButton } from "@/components/ui/styles";
 
+const emptyForm = {
+  company: "",
+  role: "",
+  location: "",
+  source: "",
+  status: "applied",
+  notes: "",
+  salary: "",
+  applicationDate: "",
+  interviewDate: "",
+};
+const required = ["company", "role", "location", "source", "status", "notes"];
+const dateFields = ["applicationDate", "interviewDate"];
+
+// An empty date is left out, because the server turns an empty one into 1970.
+// It is only sent when the user cleared a date that was there before.
+const toRequest = (form, original) => {
+  const job = { ...form };
+  dateFields.forEach((name) => {
+    if (job[name]) return;
+    if (hasDate(original?.[name])) job[name] = null;
+    else delete job[name];
+  });
+  return job;
+};
 
 export default function JobsPage() {
   const [jobs, setJobs] = useState([]);
   const [cursor, setCursor] = useState(null);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  // form
-  const [company, setCompany] = useState("");
-  const [role, setRole] = useState("");
-  const [location, setLocation] = useState("");
-  const [source, setSource] = useState("");
-  const [status, setStatus] = useState("applied");
-  const [notes, setNotes] = useState("");
-  const [salary, setSalary] = useState("");
-  const [applicationDate, setApplicationDate] = useState("");
-  const [interviewDate, setInterviewDate] = useState("");
-
+  const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState(null);
+  const [deletingJob, setDeletingJob] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [viewMode, setViewMode] = useState("table"); // 'table' or 'cards'
 
   const loadJobs = async () => {
+    setLoadFailed(false);
     try {
       const data = await getJobs({ limit: 10 });
       setJobs(data.items || []);
       setCursor(data.nextCursor);
       setHasMore(data.hasMore);
-    } catch (e) {
-      setError("Failed to load jobs");
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -52,161 +78,151 @@ export default function JobsPage() {
   const loadMore = async () => {
     if (!hasMore || loadingMore) return;
     setLoadingMore(true);
+    setError("");
     try {
       const data = await getJobs({ limit: 10, cursor });
-      setJobs((p) => [...p, ...(data.items || [])]);
+      setJobs((prev) => [...prev, ...(data.items || [])]);
       setCursor(data.nextCursor);
       setHasMore(data.hasMore);
     } catch {
-      setError("Failed to load more jobs");
+      setError("Couldn’t load more jobs. Try again.");
     } finally {
       setLoadingMore(false);
     }
   };
 
   const resetForm = () => {
-    setCompany("");
-    setRole("");
-    setLocation("");
-    setSource("");
-    setStatus("applied");
-    setNotes("");
-    setSalary("");
-    setApplicationDate("");
-    setInterviewDate("");
+    setForm(emptyForm);
     setEditing(null);
     setError("");
     setShowModal(false);
   };
 
-  const handleCreate = async (e) => {
-    e?.preventDefault();
-    if (!company.trim() || !role.trim() || !location.trim() || !source.trim() || !status.trim() || !notes.trim()) return;
-
-    setSaving(true);
-    try {
-      const job = await createJob({ company, role, location, source, status, notes, salary, applicationDate: applicationDate || null, interviewDate: interviewDate || null });
-      setJobs((p) => [job, ...p]);
-      resetForm();
-    } catch {
-      setError("Failed to create job");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const startEdit = (job) => {
-    setEditing(job);
-    setCompany(job.company || "");
-    setRole(job.role || "");
-    setLocation(job.location || "");
-    setSource(job.source || "");
-    setStatus(job.status || "applied");
-    setNotes(job.notes || "");
-    setSalary(job.salary || "");
-    setApplicationDate(job.applicationDate ? job.applicationDate.slice(0,10) : "");
-    setInterviewDate(job.interviewDate ? job.interviewDate.slice(0,10) : "");
+  const startAdd = () => {
+    resetForm();
     setShowModal(true);
   };
 
-  const handleUpdate = async (id) => {
-    if (!company.trim() || !role.trim() || !location.trim() || !source.trim() || !status.trim() || !notes.trim()) return;
+  const startEdit = (job) => {
+    setError("");
+    setEditing(job);
+    setForm({
+      ...Object.fromEntries(Object.keys(emptyForm).map((name) => [name, job[name] || emptyForm[name]])),
+      ...Object.fromEntries(dateFields.map((name) => [name, hasDate(job[name]) ? job[name].slice(0, 10) : ""])),
+    });
+    setShowModal(true);
+  };
+
+  const canSave = required.every((name) => form[name].trim());
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!canSave) return;
+
     setSaving(true);
+    setError("");
+
     try {
-      const updated = await updateJob(id, { company, role, location, source, status, notes, salary, applicationDate: applicationDate || null, interviewDate: interviewDate || null });
-      setJobs((p) => p.map((j) => (j.id === id ? updated : j)));
+      if (editing) {
+        const updated = await updateJob(editing.id, toRequest(form, editing));
+        setJobs((prev) => prev.map((job) => (job.id === editing.id ? updated : job)));
+      } else {
+        const job = await createJob(toRequest(form));
+        setJobs((prev) => [job, ...prev]);
+      }
       resetForm();
     } catch {
-      setError("Failed to update job");
+      setError("Couldn’t save the job. Try again.");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm("Delete this job? This can't be undone.")) return;
-
+  const handleDelete = async () => {
+    setError("");
     try {
-      await deleteJob(id);
-      setJobs((p) => p.filter((j) => j.id !== id));
+      await deleteJob(deletingJob.id);
+      setJobs((prev) => prev.filter((job) => job.id !== deletingJob.id));
     } catch {
-      setError("Failed to delete job");
+      setError("Couldn’t delete the job. Try again.");
     }
   };
 
-  if (loading) return (
-    <div className="min-h-[60vh] flex items-center justify-center">
-      <div className="text-center">Loading jobs...</div>
-    </div>
-  );
+  if (loading) return <PageLoading label="Loading your jobs" />;
+
+  const listProps = { jobs, onEdit: startEdit, onDelete: setDeletingJob };
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold text-primary mb-2">Jobs</h2>
-          <p className="text-app/60">Track your job applications</p>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between">
-        <div></div>
-        <div>
-          <button onClick={() => { resetForm(); setShowModal(true); }} className="bg-primary text-secondary px-4 py-2 rounded">Add Job</button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title="Your applications" text="Where you applied and how it’s going.">
+        <button type="button" onClick={startAdd} className={primaryButton}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Add job
+        </button>
+      </PageHeader>
 
       <JobFormModal
         show={showModal}
         editing={editing}
-        company={company}
-        setCompany={setCompany}
-        role={role}
-        setRole={setRole}
-        location={location}
-        setLocation={setLocation}
-        source={source}
-        setSource={setSource}
-        status={status}
-        setStatus={setStatus}
-        notes={notes}
-        setNotes={setNotes}
-        salary={salary}
-        setSalary={setSalary}
-        applicationDate={applicationDate}
-        setApplicationDate={setApplicationDate}
-        interviewDate={interviewDate}
-        setInterviewDate={setInterviewDate}
+        form={form}
+        onChange={(name, value) => setForm((prev) => ({ ...prev, [name]: value }))}
+        canSave={canSave}
         error={error}
         saving={saving}
-        onSubmit={editing ? (e) => { e.preventDefault(); handleUpdate(editing.id); } : handleCreate}
-        onCancel={resetForm}
-        onCloseBackdrop={() => setShowModal(false)}
+        onSubmit={handleSubmit}
+        onClose={resetForm}
       />
 
-      {/* List */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="text-sm text-app/60">Showing {jobs.length} jobs</div>
-          <div className="flex items-center gap-2">
-            <button onClick={() => setViewMode('table')} className={`px-3 py-1 rounded ${viewMode==='table' ? 'bg-primary text-secondary' : 'border'}`}>Table</button>
-            <button onClick={() => setViewMode('cards')} className={`px-3 py-1 rounded ${viewMode==='cards' ? 'bg-primary text-secondary' : 'border'}`}>Cards</button>
+      {error && !showModal && <ErrorNote>{error}</ErrorNote>}
+
+      {loadFailed ? (
+        <ErrorNote onRetry={loadJobs}>Couldn’t load your jobs.</ErrorNote>
+      ) : jobs.length === 0 ? (
+        <EmptyJobsState onAddJob={startAdd} />
+      ) : (
+        <>
+          <div role="group" aria-label="Show jobs as" className="hidden gap-2 md:flex">
+            {[
+              ["table", "Table"],
+              ["cards", "Cards"],
+            ].map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={viewMode === mode}
+                onClick={() => setViewMode(mode)}
+                className={pill(viewMode === mode)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        </div>
 
-        {jobs.length === 0 ? (
-          <EmptyJobsState onAddJob={() => { resetForm(); setShowModal(true); }} />
-        ) : viewMode === 'table' ? (
-          <JobTable jobs={jobs} onEdit={startEdit} onDelete={handleDelete} />
-        ) : (
-          <JobCardList jobs={jobs} onEdit={startEdit} onDelete={handleDelete} />
-        )}
-      </div>
+          {/* A wide table is hard to use on a phone, so phones always get cards */}
+          {viewMode === "table" && (
+            <div className="hidden md:block">
+              <JobTable {...listProps} />
+            </div>
+          )}
+          <div className={viewMode === "table" ? "md:hidden" : ""}>
+            <JobCardList {...listProps} />
+          </div>
+        </>
+      )}
 
-      {hasMore && (
-        <div className="flex justify-center pt-4">
-          <button onClick={loadMore} disabled={loadingMore} className="px-6 py-3 bg-secondary rounded">{loadingMore ? 'Loading...' : 'Load More'}</button>
-        </div>
+      {hasMore && !loadFailed && (
+        <LoadMore loading={loadingMore} onClick={loadMore}>
+          Show more jobs
+        </LoadMore>
+      )}
+
+      {deletingJob && (
+        <ConfirmDelete
+          title="Delete this job?"
+          name={`${deletingJob.role} at ${deletingJob.company}`}
+          onDelete={handleDelete}
+          onClose={() => setDeletingJob(null)}
+        />
       )}
     </div>
   );

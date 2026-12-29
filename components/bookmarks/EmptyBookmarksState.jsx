@@ -1,13 +1,14 @@
-import { Bookmark } from "lucide-react";
+import { Bookmark, Plus } from "lucide-react";
+import EmptyState from "@/components/ui/EmptyState";
+import { primaryButton } from "@/components/ui/styles";
 
-export default function EmptyBookmarksState() {
+export default function EmptyBookmarksState({ onAddBookmark }) {
   return (
-    <div className="text-center py-16">
-      <div className="w-20 h-20 bg-secondary rounded-full flex items-center justify-center mx-auto mb-4">
-        <Bookmark className="w-10 h-10 text-app/30" />
-      </div>
-      <h3 className="text-lg font-semibold text-primary mb-2">No bookmarks yet</h3>
-      <p className="text-app/50">Start adding links to your collection</p>
-    </div>
+    <EmptyState icon={Bookmark} title="No bookmarks yet" text="Keep the sites you open every day in one place.">
+      <button type="button" onClick={onAddBookmark} className={primaryButton}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        Add bookmark
+      </button>
+    </EmptyState>
   );
 }

@@ -1,24 +1,27 @@
 import Link from "next/link";
-import { Folder } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
+// Drawn as a paper folder: the back with its tab, a sheet that lifts on hover, and the front.
 export default function FolderCard({ folder }) {
+  const back = "absolute bg-fg transition-colors group-hover:bg-soft dark:bg-[#454545] dark:group-hover:bg-soft";
+
   return (
     <Link
       href={`/dashboard/notes/${encodeURIComponent(folder.name)}?folderId=${folder.id}`}
-      className="group block rounded-xl border border-app bg-app p-5 transition-all hover:border-primary/30 hover:shadow-md"
+      className="group relative block rounded-3xl pt-12"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2 rounded-lg bg-primary/10 text-primary">
-            <Folder className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="font-semibold text-primary truncate">{folder.name}</h3>
-            <p className="text-xs text-app/50 mt-1">Open folder</p>
-          </div>
-        </div>
-        <span className="text-lg text-app/30 group-hover:text-primary transition-colors">→</span>
-      </div>
+      <span aria-hidden="true" className={`${back} left-0 top-0 h-10 w-2/5 rounded-t-2xl`} />
+      <span aria-hidden="true" className={`${back} inset-x-0 top-5 h-24 rounded-tr-3xl`} />
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-5 top-8 h-20 rounded-t-xl border border-line bg-canvas transition-transform duration-200 group-hover:-translate-y-2 motion-reduce:transition-none"
+      />
+      <span className="relative flex h-36 flex-col justify-between rounded-3xl border border-line bg-surface p-5">
+        <ArrowUpRight aria-hidden="true" className="h-6 w-6 self-end text-muted transition-colors group-hover:text-fg" />
+        <span className="line-clamp-2 break-words font-display text-2xl font-semibold leading-tight tracking-[-0.01em]">
+          {folder.name}
+        </span>
+      </span>
     </Link>
   );
 }

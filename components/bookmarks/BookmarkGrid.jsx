@@ -1,80 +1,73 @@
-import { Bookmark, Link as LinkIcon, Trash2 } from "lucide-react";
+"use client";
 
-export default function BookmarkGrid({
-  bookmarks,
-  contextMenu,
-  onOpenBookmark,
-  onContextMenu,
-  onDeleteFromContext,
-}) {
-  const getFaviconUrl = (urlStr) => {
-    try {
-      const url = new URL(urlStr);
-      return `https://www.google.com/s2/favicons?domain=${url.hostname}&sz=64`;
-    } catch {
-      return null;
-    }
-  };
+import { useState } from "react";
+import { Trash2 } from "lucide-react";
+
+const getHost = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
+function SiteIcon({ host, name }) {
+  const [failed, setFailed] = useState(!host);
+
+  // First letter when the site has no icon
+  if (failed) {
+    return (
+      <span aria-hidden="true" className="font-display text-2xl font-semibold uppercase text-night">
+        {name.charAt(0)}
+      </span>
+    );
+  }
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-4">
-        <Bookmark className="w-5 h-5 text-app/60" />
-        <h3 className="text-xl font-semibold text-primary">Your Bookmarks</h3>
-        <span className="text-sm text-app/50">({bookmarks.length})</span>
-      </div>
+    <img
+      src={`https://www.google.com/s2/favicons?domain=${host}&sz=64`}
+      alt=""
+      loading="lazy"
+      className="h-8 w-8"
+      onError={() => setFailed(true)}
+    />
+  );
+}
 
-      <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-7 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12">
-        {bookmarks.map((bookmark) => (
-          <button
-            key={bookmark.id}
-            type="button"
-            onClick={() => window.open(bookmark.url, "_blank", "noopener,noreferrer")}
-            onContextMenu={(e) => onContextMenu(e, bookmark)}
-            className="group aspect-square rounded-md border border-app bg-app/70 p-1 text-center transition-all hover:border-primary/30 hover:bg-app"
-          >
-            <div className="flex h-full flex-col items-center justify-center">
-              <img
-                src={getFaviconUrl(bookmark.url)}
-                alt="favicon"
-                className="h-16 w-16 rounded-md"
-                onError={(e) => {
-                  e.target.style.display = "none";
-                  if (e.target.nextElementSibling) {
-                    e.target.nextElementSibling.style.display = "flex";
-                  }
-                }}
-              />
-              <div
-                className="hidden h-7 w-7 items-center justify-center rounded-md bg-primary/10"
-                key={`fallback-${bookmark.id}`}
-              >
-                <LinkIcon className="h-4 w-4 text-primary" />
-              </div>
+export default function BookmarkGrid({ bookmarks, onDelete }) {
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
+      {bookmarks.map((bookmark) => {
+        const host = getHost(bookmark.url);
+        const name = bookmark.title || host || bookmark.url;
 
-              <h4 className="mt-0.5 line-clamp-1 text-[10px] font-semibold text-primary">
-                {bookmark.title}
-              </h4>
-            </div>
-          </button>
-        ))}
-      </div>
-
-      {contextMenu && (
-        <div
-          className="fixed z-[60] rounded-lg border border-app bg-white p-1.5 shadow-lg dark:bg-[#0b1220]"
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-        >
-          <button
-            type="button"
-            onClick={() => onDeleteFromContext(contextMenu.bookmarkId)}
-            className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-red-500 transition-all hover:bg-red-500/10"
-          >
-            <Trash2 className="h-4 w-4" />
-            Delete
-          </button>
-        </div>
-      )}
-    </div>
+        return (
+          <li key={bookmark.id} className="relative">
+            <a
+              href={bookmark.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-full min-h-44 flex-col justify-between gap-5 rounded-3xl border border-line bg-surface p-5 transition-colors hover:border-fg"
+            >
+              <span className="grid h-14 w-14 place-items-center rounded-2xl border border-line bg-mist">
+                <SiteIcon host={host} name={name} />
+              </span>
+              <span className="min-w-0">
+                <span className="line-clamp-2 break-words font-display text-xl font-semibold leading-tight">{name}</span>
+                <span className="mt-1 block truncate text-muted">{host}</span>
+              </span>
+            </a>
+            <button
+              type="button"
+              onClick={() => onDelete(bookmark)}
+              aria-label={`Delete ${name}`}
+              className="absolute right-3 top-3 grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-muted transition-colors hover:bg-subtle hover:text-fg"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -1,0 +1,103 @@
+/* Landing page only. Dashboard styles live in globals.css. */
+@theme inline {
+  --color-night: #0f0f0f;
+  --color-panel: #1a1a1a;
+  --color-raised: #262626;
+  --color-mist: #f4f4f3;
+  --color-haze: #ababab;
+  --color-soft: #5a5a5a;
+  --font-display: var(--font-familjen), sans-serif;
+}
+
+@layer base {
+  .home {
+    font-family: var(--font-work), sans-serif;
+    color-scheme: light;
+    overflow-x: clip;
+  }
+
+  .home :is(a, button):focus-visible {
+    outline: 3px solid #0f0f0f;
+    outline-offset: 3px;
+  }
+
+  .home .bg-night :is(a, button):focus-visible {
+    outline-color: #ffffff;
+  }
+
+  .home section[id] {
+    scroll-margin-top: 6rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html:has(.home) {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+@layer components {
+  .desk-card {
+    transform: rotate(var(--tilt));
+  }
+
+  .think-dot {
+    animation: think 1s infinite ease-in-out;
+  }
+
+  .link-flow {
+    stroke-dasharray: 5 7;
+    animation: flow 1.6s linear infinite;
+  }
+
+  @keyframes land {
+    from { opacity: 0; transform: translateY(-3rem) rotate(calc(var(--tilt) * -1.5)) scale(1.12); }
+  }
+
+  @keyframes think {
+    50% { transform: translateY(-4px); opacity: 0.4; }
+  }
+
+  @keyframes flow {
+    to { stroke-dashoffset: -24; }
+  }
+
+  @keyframes stand-up {
+    from { transform: perspective(1600px) rotateX(20deg) scale(0.95); }
+    to { transform: perspective(1600px) rotateX(0deg) scale(1); }
+  }
+
+  @keyframes light-up {
+    from { opacity: 0.18; }
+    to { opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .desk-card {
+      animation: land 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+    }
+
+    @supports (animation-timeline: scroll()) {
+      .stand-up {
+        transform-origin: 50% 0;
+        animation: stand-up linear both;
+        animation-timeline: scroll();
+        animation-range: 0 480px;
+      }
+
+      .light-up {
+        animation: light-up linear both;
+        animation-timeline: view();
+        animation-range: entry 100% cover 45%;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .think-dot,
+    .link-flow {
+      animation: none;
+    }
+  }
+}
+

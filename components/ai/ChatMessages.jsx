@@ -1,29 +1,44 @@
-import { Bot, LoaderCircle } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Sparkles } from "lucide-react";
 import ChatMessage from "./ChatMessage";
 import EmptyState from "./EmptyState";
 
 export default function ChatMessages({ messages, isLoading, onSelectPrompt }) {
-  return (
-    <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
-      {messages.length === 0 ? (
-        <EmptyState onSelectPrompt={onSelectPrompt} />
-      ) : (
-        <div aria-live="polite" className="mx-auto max-w-4xl space-y-4">
-          {messages.map((message, index) => (
-            <ChatMessage key={`${message.role}-${index}`} message={message} />
-          ))}
+  const endRef = useRef(null);
 
-          {isLoading && (
-            <div className="flex justify-start">
-              <div className="inline-flex items-center gap-3 rounded-2xl border border-app bg-secondary/30 px-4 py-3 text-sm text-app/80">
-                <Bot className="h-4 w-4 text-primary" />
-                <span>MiniDesk is thinking...</span>
-                <LoaderCircle className="h-4 w-4 animate-spin text-primary" />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+  // Keep the newest message in view
+  useEffect(() => {
+    if (messages.length > 0) endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, isLoading]);
+
+  if (messages.length === 0) return <EmptyState onSelectPrompt={onSelectPrompt} />;
+
+  return (
+    <div className="flex-1 py-6">
+      <div aria-live="polite" className="space-y-8">
+        {messages.map((message, index) => (
+          <ChatMessage key={`${message.role}-${index}`} message={message} />
+        ))}
+
+        {isLoading && (
+          <div className="flex items-center gap-4 text-muted">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-fg text-surface">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span>Looking through your desk</span>
+            <span aria-hidden="true" className="-ml-2 flex gap-1">
+              {[0, 0.15, 0.3].map((delay) => (
+                <span
+                  key={delay}
+                  className="think-dot h-1.5 w-1.5 rounded-full bg-current"
+                  style={{ animationDelay: `${delay}s` }}
+                />
+              ))}
+            </span>
+          </div>
+        )}
+      </div>
+      <div ref={endRef} className="h-px scroll-mb-32" />
     </div>
   );
 }

@@ -1,36 +1,25 @@
-import { Edit3 } from "lucide-react";
+import Link from "next/link";
+import Panel, { EmptyPanel } from "./Panel";
 
-export default function NotesPanel({ items, onViewAll }) {
+export default function NotesPanel({ items }) {
   return (
-    <div className="bg-app border border-app rounded-xl p-6 hover:border-primary/30 transition-all">
-      <h3 className="text-xl font-semibold text-primary flex items-center gap-2 mb-4">
-        <Edit3 className="w-5 h-5" />
-        Recent Notes
-      </h3>
-
+    <Panel title="Recent notes" href="/dashboard/notes" linkLabel="All notes">
       {items.length === 0 ? (
-        <p className="text-app/50 text-sm">No notes yet</p>
+        <EmptyPanel text="Nothing written down yet." href="/dashboard/notes" linkLabel="Write a note" />
       ) : (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-line">
           {items.map((note) => (
-            <li key={note.id} className="border border-app rounded-lg p-4">
-              <p className="text-sm font-semibold text-primary">
-                {note.title || "Untitled Note"}
-              </p>
-              <p className="text-xs text-app/60 line-clamp-2">
-                {note.content}
-              </p>
+            <li key={note.id}>
+              <Link href="/dashboard/notes" className="group block rounded py-3.5">
+                <p className="truncate text-lg font-semibold underline-offset-4 group-hover:underline">
+                  {note.title || "Untitled note"}
+                </p>
+                <p className="mt-0.5 line-clamp-2 break-words text-muted">{note.content}</p>
+              </Link>
             </li>
           ))}
         </ul>
       )}
-
-      <p
-        className="text-xs text-primary text-center mt-4 cursor-pointer hover:underline"
-        onClick={onViewAll}
-      >
-        View all notes →
-      </p>
-    </div>
+    </Panel>
   );
 }

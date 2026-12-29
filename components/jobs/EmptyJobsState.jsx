@@ -1,14 +1,18 @@
+import { BriefcaseBusiness, Plus } from "lucide-react";
+import EmptyState from "@/components/ui/EmptyState";
+import { primaryButton } from "@/components/ui/styles";
+
 export default function EmptyJobsState({ onAddJob }) {
   return (
-    <div className="rounded-xl border border-dashed border-app/40 bg-secondary/50 p-10 text-center">
-      <h3 className="text-lg font-semibold text-primary">No jobs yet</h3>
-      <p className="mt-2 text-sm text-app/60">Start by adding your first application to keep everything organized.</p>
-      <button
-        onClick={onAddJob}
-        className="mt-4 rounded bg-primary px-4 py-2 text-sm font-medium text-secondary"
-      >
-        Add your first job
+    <EmptyState
+      icon={BriefcaseBusiness}
+      title="No applications yet"
+      text="Add each job you apply to, and keep its status, dates and notes together."
+    >
+      <button type="button" onClick={onAddJob} className={primaryButton}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        Add job
       </button>
-    </div>
+    </EmptyState>
   );
 }

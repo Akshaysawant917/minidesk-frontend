@@ -10,6 +10,8 @@ import WorkLogsHeader from "@/components/worklogs/WorkLogsHeader";
 import WorkLogEditor from "@/components/worklogs/WorkLogEditor";
 import WorkLogEmptyState from "@/components/worklogs/WorkLogEmptyState";
 import WorkLogPastList from "@/components/worklogs/WorkLogPastList";
+import ErrorNote from "@/components/ui/ErrorNote";
+import PageLoading from "@/components/ui/PageLoading";
 
 export default function WorkLogsPage() {
   const [logs, setLogs] = useState([]);
@@ -25,6 +27,7 @@ export default function WorkLogsPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
 
   /* ---------- Utils ---------- */
 
@@ -62,10 +65,6 @@ export default function WorkLogsPage() {
     }
   };
 
-  const getDayOfWeek = (dateStr) => {
-    return new Date(dateStr).toLocaleDateString('en-US', { weekday: 'short' });
-  };
-
   const getDateNumber = (dateStr) => {
     return new Date(dateStr).getDate();
   };
@@ -79,11 +78,11 @@ export default function WorkLogsPage() {
 
     if (hasBullets) {
       return (
-        <ul className="list-disc pl-5 space-y-1">
+        <ul className="list-disc space-y-1.5 pl-5 marker:text-muted">
           {lines
             .filter((l) => l.length > 0)
             .map((l, i) => (
-              <li key={i} className="text-app/80">
+              <li key={i} className="break-words">
                 {l.replace(/^-+\s*/, "")}
               </li>
             ))}
@@ -92,7 +91,7 @@ export default function WorkLogsPage() {
     }
 
     return (
-      <p className="text-app/80 leading-relaxed whitespace-pre-wrap break-words">
+      <p className="whitespace-pre-wrap break-words leading-relaxed">
         {text}
       </p>
     );
@@ -140,6 +139,7 @@ export default function WorkLogsPage() {
   /* ---------- Initial Load ---------- */
 
   const loadLogs = async () => {
+    setLoadFailed(false);
     try {
       const data = await getWorkLogs();
       const items = data.items || [];
@@ -158,7 +158,7 @@ export default function WorkLogsPage() {
         setContent("- ");
       }
     } catch {
-      setError("Failed to load work logs");
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -174,6 +174,7 @@ export default function WorkLogsPage() {
     if (!hasMore || loadingMore) return;
 
     setLoadingMore(true);
+    setError("");
 
     try {
       const data = await getWorkLogs(cursor);
@@ -181,7 +182,7 @@ export default function WorkLogsPage() {
       setCursor(data.nextCursor);
       setHasMore(data.hasMore);
     } catch {
-      setError("Failed to load more work logs");
+      setError("Couldn’t load earlier logs. Try again.");
     } finally {
       setLoadingMore(false);
     }
@@ -214,9 +215,9 @@ export default function WorkLogsPage() {
       setTodayLogId(updated.id);
     } catch (err) {
       if (err?.response?.status === 409) {
-        setError("Today's work log already exists.");
+        setError("Today is already logged. Refresh the page to edit it.");
       } else {
-        setError("Failed to save work log");
+        setError("Couldn’t save today’s log. Try again.");
       }
     } finally {
       setSaving(false);
@@ -225,49 +226,47 @@ export default function WorkLogsPage() {
 
   /* ---------- Render ---------- */
 
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto"></div>
-          <p className="text-app/60">Loading your work logs...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoading label="Loading your work logs" />;
 
   const pastLogs = logs.filter((log) => !isToday(log.date));
-  const totalDays = logs.length;
+  const todayLog = logs.find((log) => log.id === todayLogId);
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      <WorkLogsHeader totalDays={totalDays} />
+    <div className="space-y-6">
+      <WorkLogsHeader savedToday={Boolean(todayLogId)} />
 
-      <WorkLogEditor
-        content={content}
-        setContent={setContent}
-        handleEditorKeyDown={handleEditorKeyDown}
-        handleEditorFocus={handleEditorFocus}
-        textareaRef={textareaRef}
-        handleSave={handleSave}
-        saving={saving}
-        todayLogId={todayLogId}
-        error={error}
-      />
-
-      {pastLogs.length === 0 ? (
-        <WorkLogEmptyState />
+      {/* The editor stays hidden if loading failed, so today's saved log can't be missed */}
+      {loadFailed ? (
+        <ErrorNote onRetry={loadLogs}>Couldn’t load your work logs.</ErrorNote>
       ) : (
-        <WorkLogPastList
-          pastLogs={pastLogs}
-          renderLogContent={renderLogContent}
-          formatDate={formatDate}
-          getDayOfWeek={getDayOfWeek}
-          getDateNumber={getDateNumber}
-          hasMore={hasMore}
-          loadingMore={loadingMore}
-          loadMoreLogs={loadMoreLogs}
-        />
+        <>
+          <WorkLogEditor
+            content={content}
+            setContent={setContent}
+            handleEditorKeyDown={handleEditorKeyDown}
+            handleEditorFocus={handleEditorFocus}
+            textareaRef={textareaRef}
+            handleSave={handleSave}
+            saving={saving}
+            todayLogId={todayLogId}
+            hasChanges={content !== todayLog?.content}
+            error={error}
+          />
+
+          {pastLogs.length === 0 ? (
+            <WorkLogEmptyState />
+          ) : (
+            <WorkLogPastList
+              pastLogs={pastLogs}
+              renderLogContent={renderLogContent}
+              formatDate={formatDate}
+              getDateNumber={getDateNumber}
+              hasMore={hasMore}
+              loadingMore={loadingMore}
+              loadMoreLogs={loadMoreLogs}
+            />
+          )}
+        </>
       )}
     </div>
   );

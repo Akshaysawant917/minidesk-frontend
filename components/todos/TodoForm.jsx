@@ -1,69 +1,57 @@
-import { Plus, Sparkles } from "lucide-react";
+import { Plus } from "lucide-react";
+import { accentButton } from "@/components/ui/styles";
+import { priorities, tags } from "./tags";
 
-export default function TodoForm({
-  text,
-  setText,
-  tag,
-  setTag,
-  status,
-  setStatus,
-  handleCreate,
-  creating,
-  error,
-}) {
+function Choices({ legend, name, options, value, onChange }) {
   return (
-    <div className="bg-gradient-to-br from-primary/5 to-transparent">
-      <form onSubmit={handleCreate} className="flex gap-3">
-        <div className="flex-1 relative">
+    <fieldset className="flex flex-wrap items-center gap-1.5">
+      <legend className="float-left mr-2 text-haze">{legend}</legend>
+      {options.map((option) => (
+        <label
+          key={option.value}
+          className="cursor-pointer rounded-full border border-white/20 px-3.5 py-1.5 text-mist transition-colors hover:border-white has-checked:border-mist has-checked:bg-mist has-checked:font-medium has-checked:text-night has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-white"
+        >
           <input
-            type="text"
-            placeholder="What needs to be done?"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            className="w-full bg-app border border-app rounded-lg px-4 py-3 text-app placeholder:text-app/40 focus:outline-none focus:border-primary transition-colors"
-            autoFocus
+            type="radio"
+            name={name}
+            value={option.value}
+            checked={value === option.value}
+            onChange={() => onChange(option.value)}
+            className="sr-only"
           />
-          {text.trim() && (
-            <Sparkles className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/50" />
-          )}
-        </div>
+          {option.label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
-        <select
-          value={tag}
-          onChange={(e) => setTag(e.target.value)}
-          className="bg-app border border-app rounded-lg px-4 py-3 text-app focus:outline-none focus:border-primary transition-colors cursor-pointer"
-        >
-          <option value="personal">Personal</option>
-          <option value="freelance">Freelance</option>
-          <option value="work">Work</option>
-          <option value="project1">Project1</option>
-        </select>
-
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="bg-app border border-app rounded-lg px-4 py-3 text-app focus:outline-none focus:border-primary transition-colors cursor-pointer"
-        >
-          <option value="high">High Priority</option>
-          <option value="medium">Medium Priority</option>
-          <option value="low">Low Priority</option>
-        </select>
-
-        <button
-          type="submit"
-          disabled={creating || !text.trim()}
-          className="flex items-center gap-2 bg-primary text-secondary px-6 py-3 rounded-lg font-medium disabled:cursor-not-allowed transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          {creating ? "Adding..." : "Add"}
+export default function TodoForm({ text, setText, tag, setTag, status, setStatus, handleCreate, creating }) {
+  return (
+    <form onSubmit={handleCreate} className="rounded-3xl bg-night p-5 text-mist sm:p-7 dark:border dark:border-line">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <label htmlFor="new-task" className="sr-only">
+          New task
+        </label>
+        <input
+          id="new-task"
+          type="text"
+          placeholder="What needs to be done?"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          autoComplete="off"
+          autoFocus
+          className="min-w-0 flex-1 border-b-2 border-white/25 bg-transparent py-2 font-display text-2xl text-white outline-none transition-colors placeholder:text-haze focus:border-white sm:text-3xl"
+        />
+        <button type="submit" disabled={creating || !text.trim()} className={accentButton}>
+          <Plus className="h-5 w-5" aria-hidden="true" />
+          {creating ? "Adding..." : "Add task"}
         </button>
-      </form>
-
-      {error && (
-        <div className="mt-3 p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
-          <p className="text-sm text-red-500">{error}</p>
-        </div>
-      )}
-    </div>
+      </div>
+      <div className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
+        <Choices legend="Priority" name="priority" options={priorities} value={status} onChange={setStatus} />
+        <Choices legend="Tag" name="tag" options={tags} value={tag} onChange={setTag} />
+      </div>
+    </form>
   );
 }

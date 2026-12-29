@@ -1,183 +1,155 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
 import { getDashboardCharts, getDashboardSummary } from "@/api/dashboard.api";
-import DashboardHeader from "@/components/dashboard/DashboardHeader";
 import AskMiniDeskCard from "@/components/dashboard/AskMiniDeskCard";
+import DashboardHeader from "@/components/dashboard/DashboardHeader";
 import NotesPanel from "@/components/dashboard/NotesPanel";
 import PendingByTagChart from "@/components/dashboard/PendingByTagChart";
 import StatCard from "@/components/dashboard/StatCard";
 import TaskProgressChart from "@/components/dashboard/TaskProgressChart";
 import TaskSummaryPanel from "@/components/dashboard/TaskSummaryPanel";
 import WorkLogsPanel from "@/components/dashboard/WorkLogsPanel";
-import {
-  CheckCircle2,
-  FileText,
-  Clock,
-  Calendar,
-} from "lucide-react";
+
+function Placeholder({ className }) {
+  return <div className={`animate-pulse rounded-3xl bg-line motion-reduce:animate-none ${className}`} />;
+}
 
 export default function DashboardPage() {
   const router = useRouter();
+  const [question, setQuestion] = useState("");
 
-  const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState(null);
+  const [summaryFailed, setSummaryFailed] = useState(false);
+
   const [chartRange, setChartRange] = useState("7d");
+  const [charts, setCharts] = useState({ trend: [], pendingByTag: [] });
   const [chartLoading, setChartLoading] = useState(true);
-
-  const [todayTodos, setTodayTodos] = useState([]);
-  const [todayCount, setTodayCount] = useState(0);
-  const [askInput, setAskInput] = useState("");
-
-  const [notes, setNotes] = useState([]);
-  const [notesCount, setNotesCount] = useState(0);
-
-  const [workLogs, setWorkLogs] = useState([]);
-  const [workLogsCount, setWorkLogsCount] = useState(0);
-
-  const [trend, setTrend] = useState([]);
-  const [pendingByTag, setPendingByTag] = useState([]);
+  const [chartsFailed, setChartsFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const data = await getDashboardSummary();
+    let ignore = false;
 
-        setTodayTodos(data.todos.todayItems || []);
-        setTodayCount(data.todos.todayCount || 0);
+    getDashboardSummary()
+      .then((data) => !ignore && setSummary(data))
+      .catch(() => !ignore && setSummaryFailed(true));
 
-        setNotes(data.notes.latest || []);
-        setNotesCount(data.notes.count || 0);
-
-        setWorkLogs(data.workLogs.latest || []);
-        setWorkLogsCount(data.workLogs.count || 0);
-      } finally {
-        setLoading(false);
-      }
+    return () => {
+      ignore = true;
     };
-
-    load();
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
-    const loadCharts = async () => {
-      try {
-        setChartLoading(true);
-        const data = await getDashboardCharts(chartRange);
-        setTrend(data.trend || []);
-        setPendingByTag(data.pendingByTag || []);
-      } catch {
-        setTrend([]);
-        setPendingByTag([]);
-      } finally {
-        setChartLoading(false);
-      }
+    // Skips a slow answer for a range the user has already switched away from
+    let ignore = false;
+    setChartLoading(true);
+    setChartsFailed(false);
+
+    getDashboardCharts(chartRange)
+      .then((data) => !ignore && setCharts({ trend: data.trend || [], pendingByTag: data.pendingByTag || [] }))
+      .catch(() => !ignore && setChartsFailed(true))
+      .finally(() => !ignore && setChartLoading(false));
+
+    return () => {
+      ignore = true;
     };
+  }, [chartRange, attempt]);
 
-    loadCharts();
-  }, [chartRange]);
+  const ask = useCallback(
+    (text) => {
+      const trimmed = text.trim();
+      router.push(trimmed ? `/dashboard/ai?message=${encodeURIComponent(trimmed)}` : "/dashboard/ai");
+    },
+    [router]
+  );
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto"></div>
-          <p className="text-app/60">Loading your workspace...</p>
-        </div>
-      </div>
-    );
-  }
-
-  const workLogChartData = [...workLogs]
-    .sort((a, b) => new Date(a.date) - new Date(b.date))
-    .slice(-7)
-    .map((log) => ({
-      day: new Date(log.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      count: 1,
-    }));
-
-  const handleAskMiniDesk = () => {
-    const trimmed = askInput.trim();
-
-    if (trimmed) {
-      router.push(`/dashboard/ai?message=${encodeURIComponent(trimmed)}`);
-      return;
-    }
-
-    router.push("/dashboard/ai");
+  const retry = () => {
+    setSummaryFailed(false);
+    setAttempt((value) => value + 1);
   };
 
+  const chartProps = { chartLoading, failed: chartsFailed };
+
   return (
-    <div className="space-y-2 animate-fadeIn">
+    <div className="mx-auto max-w-7xl space-y-4 sm:space-y-5">
       <DashboardHeader />
 
-      <AskMiniDeskCard
-        value={askInput}
-        onChange={setAskInput}
-        onSubmit={handleAskMiniDesk}
-      />
+      {summaryFailed ? (
+        <div role="alert" className="rounded-3xl border border-line bg-surface p-8 sm:p-12">
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.02em]">Couldn’t load your desk</h2>
+          <p className="mt-2 max-w-lg text-lg text-muted">
+            The server didn’t answer. Check that the server and database are running, then try
+            again.
+          </p>
+          <button
+            type="button"
+            onClick={retry}
+            className="mt-6 cursor-pointer rounded-full bg-fg px-6 py-3 font-medium text-surface hover:opacity-85"
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:gap-5 xl:grid-cols-[1.7fr_1fr]">
+            <AskMiniDeskCard value={question} onChange={setQuestion} onAsk={ask} />
 
-      {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <StatCard
-          icon={CheckCircle2}
-          label="High Priority Tasks"
-          value={todayCount}
-          sub={`${todayCount} pending`}
-          color="emerald"
-        />
+            {summary ? (
+              <div className="grid grid-cols-2 gap-4 sm:gap-5">
+                <div className="col-span-2 grid">
+                  <StatCard
+                    href="/dashboard/todos"
+                    value={summary.todos.todayCount}
+                    label="High priority"
+                    note={summary.todos.todayCount === 0 ? "All clear" : "Still open"}
+                    highlighted
+                  />
+                </div>
+                <StatCard href="/dashboard/notes" value={summary.notes.count} label="Notes" note="Saved so far" />
+                <StatCard
+                  href="/dashboard/worklogs"
+                  value={summary.workLogs.count}
+                  label="Days logged"
+                  note={summary.workLogs.count === 0 ? "Bro, are you even working? 😬" : "This month"}
+                />
+              </div>
+            ) : (
+              <Placeholder className="h-80" />
+            )}
+          </div>
 
-        <StatCard
-          icon={FileText}
-          label="Quick Notes"
-          value={notesCount}
-          sub="Total notes captured"
-          color="blue"
-        />
+          <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-2 lg:items-stretch">
+            {summary ? (
+              <TaskSummaryPanel items={summary.todos.todayItems || []} count={summary.todos.todayCount} />
+            ) : (
+              <Placeholder className="h-96" />
+            )}
+            <TaskProgressChart
+              chartRange={chartRange}
+              setChartRange={setChartRange}
+              trend={charts.trend}
+              {...chartProps}
+            />
+          </div>
 
-        <StatCard
-          icon={Calendar}
-          label="Work Days"
-          value={workLogsCount}
-          sub="Days logged this month"
-          color="purple"
-          chartData={workLogChartData}
-        />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <TaskProgressChart
-          chartRange={chartRange}
-          setChartRange={setChartRange}
-          trend={trend}
-          chartLoading={chartLoading}
-        />
-
-        <PendingByTagChart
-          pendingByTag={pendingByTag}
-          chartLoading={chartLoading}
-        />
-      </div>
-
-      {/* Main Grid */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <TaskSummaryPanel
-          items={todayTodos}
-          count={todayCount}
-          onViewAll={() => router.push("/dashboard/todos")}
-        />
-
-        <NotesPanel
-          items={notes}
-          onViewAll={() => router.push("/dashboard/notes")}
-        />
-
-        <WorkLogsPanel
-          items={workLogs}
-          onViewAll={() => router.push("/dashboard/worklogs")}
-        />
-      </div>
+          <div className="grid gap-4 sm:gap-5 lg:grid-cols-2 xl:grid-cols-3">
+            {summary ? (
+              <>
+                <NotesPanel items={summary.notes.latest || []} />
+                <WorkLogsPanel items={summary.workLogs.latest || []} />
+              </>
+            ) : (
+              <>
+                <Placeholder className="h-80" />
+                <Placeholder className="h-80" />
+              </>
+            )}
+            <PendingByTagChart pendingByTag={charts.pendingByTag} {...chartProps} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

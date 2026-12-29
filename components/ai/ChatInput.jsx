@@ -1,41 +1,43 @@
-import { ArrowUp, LoaderCircle } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 
 export default function ChatInput({ value, onChange, onSend, disabled }) {
   const handleKeyDown = (event) => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       onSend();
     }
   };
 
   return (
-    <div className="sticky bottom-0 border-t border-app bg-app/90 backdrop-blur-sm">
-      <div className="mx-auto max-w-4xl px-4 py-3 sm:px-6">
-        <div className="flex items-end gap-3 rounded-2xl border border-app bg-secondary/20 p-2 shadow-sm">
-          <textarea
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            onKeyDown={handleKeyDown}
-            rows={1}
-            placeholder="Ask MiniDesk anything..."
-            className="max-h-32 min-h-[48px] w-full resize-none bg-transparent px-3 py-3 text-sm text-app placeholder:text-app/40 focus:outline-none"
-          />
-
-          <button
-            type="button"
-            onClick={onSend}
-            disabled={disabled || !value.trim()}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-secondary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-            aria-label="Send message"
-          >
-            {disabled ? (
-              <LoaderCircle className="h-4 w-4 animate-spin" />
-            ) : (
-              <ArrowUp className="h-4 w-4" />
-            )}
-          </button>
-        </div>
-      </div>
+    <div className="sticky bottom-0 bg-canvas pb-4 pt-2 sm:pb-6">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSend();
+        }}
+        className="flex items-end gap-2 rounded-3xl border border-transparent bg-night p-2.5 focus-within:border-haze dark:border-line dark:focus-within:border-haze"
+      >
+        <label htmlFor="chat-message" className="sr-only">
+          Ask MiniDesk
+        </label>
+        <textarea
+          id="chat-message"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={handleKeyDown}
+          rows={1}
+          placeholder="Ask about your tasks, notes or work logs"
+          className="field-sizing-content max-h-40 min-h-12 w-full resize-none bg-transparent px-3.5 py-2.5 text-lg text-white outline-none placeholder:text-haze"
+        />
+        <button
+          type="submit"
+          disabled={disabled || !value.trim()}
+          aria-label="Send"
+          className="grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-2xl bg-white text-night transition-colors enabled:hover:bg-haze disabled:cursor-not-allowed disabled:bg-raised disabled:text-haze"
+        >
+          <ArrowUp className="h-5 w-5" />
+        </button>
+      </form>
     </div>
   );
 }

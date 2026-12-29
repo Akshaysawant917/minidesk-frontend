@@ -1,47 +1,31 @@
-import { CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import Panel, { EmptyPanel } from "./Panel";
 
-export default function TaskSummaryPanel({ items, count, onViewAll }) {
+export default function TaskSummaryPanel({ items, count }) {
   return (
-    <div className="bg-app border border-app rounded-xl p-6 hover:border-primary/30 transition-all">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-xl font-semibold text-primary flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5" />
-          High Priority
-        </h3>
-        <span className="text-xs bg-secondary px-3 py-1 rounded-full text-app/70">
-          {count} tasks
-        </span>
-      </div>
-
+    <Panel title="Do these first" href="/dashboard/todos" linkLabel="All tasks">
       {items.length === 0 ? (
-        <div className="text-center py-8">
-          <div className="w-16 h-16 bg-secondary rounded-full flex items-center justify-center mx-auto mb-3">
-            <CheckCircle2 className="w-8 h-8 text-app/30" />
-          </div>
-          <p className="text-app/50 text-sm">No high priority tasks</p>
-          <p className="text-app/30 text-xs mt-1">Perfect! Everything is under control</p>
-        </div>
+        <EmptyPanel
+          text="No high priority tasks. Everything urgent is done."
+          href="/dashboard/todos"
+          linkLabel="Add a task"
+        />
       ) : (
         <ul className="space-y-2">
           {items.map((todo) => (
-            <li
-              key={todo.id}
-              className="flex items-start gap-3 p-3 rounded-lg border border-app bg-secondary/30"
-            >
-              <span className="text-sm text-app/80">{todo.content}</span>
+            <li key={todo.id}>
+              <Link
+                href="/dashboard/todos"
+                className="flex gap-3.5 rounded-2xl bg-subtle px-4 py-3.5 transition-colors hover:bg-line"
+              >
+                <span aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-fg" />
+                <span className="line-clamp-2 min-w-0 break-words leading-snug">{todo.content}</span>
+              </Link>
             </li>
           ))}
         </ul>
       )}
-
-      {count > items.length && (
-        <p
-          className="text-xs text-primary text-center mt-4 cursor-pointer hover:underline"
-          onClick={onViewAll}
-        >
-          View all high priority tasks →
-        </p>
-      )}
-    </div>
+      {count > items.length && <p className="mt-4 text-muted">{count - items.length} more on the tasks page</p>}
+    </Panel>
   );
 }

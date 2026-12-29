@@ -1,10 +1,15 @@
-import { Suspense } from "react";
-import VerifyEmailClient from "./VerifyEmailClient";
+import { Suspense } from 'react';
+import AuthShell from '@/components/auth/AuthShell';
+import VerifyEmailClient, { VerifyScreen } from './VerifyEmailClient';
+
+export const metadata = { title: 'Confirm your email for MiniDesk' };
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center"><div className="text-app/60">Loading verification...</div></div>}>
-      <VerifyEmailClient />
-    </Suspense>
+    <AuthShell switchText="Already confirmed?" switchHref="/login" switchLabel="Log in">
+      <Suspense fallback={<VerifyScreen status="loading" />}>
+        <VerifyEmailClient />
+      </Suspense>
+    </AuthShell>
   );
 }

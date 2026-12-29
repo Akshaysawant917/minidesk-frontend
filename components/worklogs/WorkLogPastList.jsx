@@ -1,80 +1,42 @@
-import { Clock, ChevronDown } from "lucide-react";
+import LoadMore from "@/components/ui/LoadMore";
 
 export default function WorkLogPastList({
   pastLogs,
   renderLogContent,
   formatDate,
-  getDayOfWeek,
   getDateNumber,
   hasMore,
   loadingMore,
   loadMoreLogs,
 }) {
   return (
-    <>
-      <div>
-        <div className="flex items-center gap-2 mb-4">
-          <Clock className="w-5 h-5 text-app/60" />
-          <h3 className="text-xl font-semibold text-primary">Past Logs</h3>
-          <span className="text-sm text-app/50">({pastLogs.length} days)</span>
-        </div>
+    <section>
+      <h2 className="mb-2 mt-10 font-display text-3xl font-semibold tracking-[-0.02em]">Earlier days</h2>
 
-        <div className="space-y-3">
-          {pastLogs.map((log) => (
-            <div
-              key={log.id}
-              className="group bg-app border border-app rounded-xl p-5 hover:border-primary/30 hover:shadow-md transition-all"
+      <ol>
+        {pastLogs.map((log) => (
+          <li key={log.id} className="flex gap-5 border-b border-line py-6 sm:gap-10">
+            <span
+              aria-hidden="true"
+              className="w-12 shrink-0 font-display text-4xl font-semibold leading-none tracking-[-0.03em] sm:w-20 sm:text-6xl"
             >
-              <div className="flex items-start gap-4">
-                <div className="flex-shrink-0 w-14 h-14 bg-secondary rounded-lg flex flex-col items-center justify-center border border-app group-hover:border-primary/30 transition-colors">
-                  <span className="text-xs font-medium text-app/60">
-                    {getDayOfWeek(log.date)}
-                  </span>
-                  <span className="text-xl font-bold text-primary">
-                    {getDateNumber(log.date)}
-                  </span>
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-2">
-                    <h4 className="font-semibold text-primary">{formatDate(log.date)}</h4>
-                    <span className="text-xs text-app/40">
-                      {new Date(log.date).toLocaleDateString("en-US", {
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </span>
-                  </div>
-
-                  {renderLogContent(log.content)}
-                </div>
-              </div>
+              {getDateNumber(log.date)}
+            </span>
+            <div className="min-w-0 max-w-3xl flex-1">
+              <h3 className="mb-2 font-semibold">{formatDate(log.date)}</h3>
+              {renderLogContent(log.content)}
             </div>
-          ))}
-        </div>
-      </div>
+          </li>
+        ))}
+      </ol>
 
       {hasMore && (
-        <div className="flex justify-center pt-4">
-          <button
-            onClick={loadMoreLogs}
-            disabled={loadingMore}
-            className="flex items-center gap-2 px-6 py-3 bg-secondary hover:bg-app border border-app rounded-lg text-app/80 hover:text-primary font-medium transition-all disabled:opacity-50"
-          >
-            {loadingMore ? (
-              <>
-                <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin"></div>
-                <span>Loading...</span>
-              </>
-            ) : (
-              <>
-                <ChevronDown className="w-4 h-4" />
-                <span>Load More Logs</span>
-              </>
-            )}
-          </button>
+        <div className="pt-6">
+          <LoadMore loading={loadingMore} onClick={loadMoreLogs}>
+            Show earlier logs
+          </LoadMore>
         </div>
       )}
-    </>
+    </section>
   );
 }

@@ -6,6 +6,9 @@ import BookmarksHeader from "@/components/bookmarks/BookmarksHeader";
 import BookmarkModal from "@/components/bookmarks/BookmarkModal";
 import BookmarkGrid from "@/components/bookmarks/BookmarkGrid";
 import EmptyBookmarksState from "@/components/bookmarks/EmptyBookmarksState";
+import ConfirmDelete from "@/components/ui/ConfirmDelete";
+import ErrorNote from "@/components/ui/ErrorNote";
+import PageLoading from "@/components/ui/PageLoading";
 
 export default function BookmarksPage() {
   const [bookmarks, setBookmarks] = useState([]);
@@ -13,19 +16,19 @@ export default function BookmarksPage() {
   const [url, setUrl] = useState("");
 
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [deleting, setDeleting] = useState(null);
   const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
-  const [contextMenu, setContextMenu] = useState(null);
+  const [deletingBookmark, setDeletingBookmark] = useState(null);
 
-  /* ---------- Load Bookmarks ---------- */
   const loadBookmarks = async () => {
+    setLoadFailed(false);
     try {
       const data = await getBookmarks();
       setBookmarks(Array.isArray(data) ? data : data.items || []);
     } catch {
-      setError("Failed to load bookmarks");
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -35,27 +38,23 @@ export default function BookmarksPage() {
     loadBookmarks();
   }, []);
 
-  useEffect(() => {
-    const closeMenu = () => setContextMenu(null);
-    window.addEventListener("click", closeMenu);
-    return () => window.removeEventListener("click", closeMenu);
-  }, []);
+  const openModal = () => {
+    setError("");
+    setShowModal(true);
+  };
 
-  const resetForm = () => {
-    setTitle("");
-    setUrl("");
+  const closeModal = () => {
     setError("");
     setShowModal(false);
   };
 
-  /* ---------- Create Bookmark ---------- */
-  const handleCreate = async (e) => {
-    e?.preventDefault();
+  const handleCreate = async (event) => {
+    event?.preventDefault();
     if (!title.trim() || !url.trim()) return;
 
     // basic URL validation
     if (!url.includes("://")) {
-      setError("Please enter a valid URL (e.g., https://example.com)");
+      setError("Use the full link, like https://example.com");
       return;
     }
 
@@ -65,69 +64,31 @@ export default function BookmarksPage() {
     try {
       const newBookmark = await createBookmark(title, url);
       setBookmarks((prev) => [newBookmark, ...prev]);
-      resetForm();
+      setTitle("");
+      setUrl("");
+      closeModal();
     } catch {
-      setError("Failed to create bookmark");
+      setError("Couldn’t save the bookmark. Try again.");
     } finally {
       setCreating(false);
     }
   };
 
-  /* ---------- Delete Bookmark ---------- */
-  const handleDelete = async (id) => {
-    setDeleting(id);
+  const handleDelete = async () => {
     setError("");
-
     try {
-      await deleteBookmark(id);
-      setBookmarks((prev) => prev.filter((b) => b.id !== id));
+      await deleteBookmark(deletingBookmark.id);
+      setBookmarks((prev) => prev.filter((bookmark) => bookmark.id !== deletingBookmark.id));
     } catch {
-      setError("Failed to delete bookmark");
-    } finally {
-      setDeleting(null);
+      setError("Couldn’t delete the bookmark.");
     }
   };
 
-  const handleContextMenu = (e, bookmark) => {
-    e.preventDefault();
-    setContextMenu({ bookmarkId: bookmark.id, x: e.clientX, y: e.clientY });
-  };
-
-  const handleDeleteFromContext = (id) => {
-    setContextMenu(null);
-    handleDelete(id);
-  };
-
-  /* ---------- Get Favicon URL ---------- */
-  const getFaviconUrl = (urlStr) => {
-    try {
-      const url = new URL(urlStr);
-      return `https://www.google.com/s2/favicons?domain=${url.hostname}&sz=64`;
-    } catch {
-      return null;
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto"></div>
-          <p className="text-app/60">Loading your bookmarks...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <PageLoading label="Loading your bookmarks" />;
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      <BookmarksHeader
-        bookmarksCount={bookmarks.length}
-        onAddBookmark={() => {
-          setError("");
-          setShowModal(true);
-        }}
-      />
+    <div className="space-y-6">
+      <BookmarksHeader onAddBookmark={openModal} />
 
       <BookmarkModal
         show={showModal}
@@ -138,17 +99,25 @@ export default function BookmarksPage() {
         error={error}
         creating={creating}
         onSubmit={handleCreate}
-        onClose={() => setShowModal(false)}
+        onClose={closeModal}
       />
 
-      {bookmarks.length === 0 ? (
-        <EmptyBookmarksState />
+      {error && !showModal && <ErrorNote>{error}</ErrorNote>}
+
+      {loadFailed ? (
+        <ErrorNote onRetry={loadBookmarks}>Couldn’t load your bookmarks.</ErrorNote>
+      ) : bookmarks.length === 0 ? (
+        <EmptyBookmarksState onAddBookmark={openModal} />
       ) : (
-        <BookmarkGrid
-          bookmarks={bookmarks}
-          contextMenu={contextMenu}
-          onContextMenu={handleContextMenu}
-          onDeleteFromContext={handleDeleteFromContext}
+        <BookmarkGrid bookmarks={bookmarks} onDelete={setDeletingBookmark} />
+      )}
+
+      {deletingBookmark && (
+        <ConfirmDelete
+          title="Delete this bookmark?"
+          name={deletingBookmark.title || deletingBookmark.url}
+          onDelete={handleDelete}
+          onClose={() => setDeletingBookmark(null)}
         />
       )}
     </div>

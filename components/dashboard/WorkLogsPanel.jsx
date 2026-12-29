@@ -1,36 +1,33 @@
-import { Clock } from "lucide-react";
+import Link from "next/link";
+import Panel, { EmptyPanel } from "./Panel";
 
-export default function WorkLogsPanel({ items, onViewAll }) {
+export default function WorkLogsPanel({ items }) {
   return (
-    <div className="bg-app border border-app rounded-xl p-6 hover:border-primary/30 transition-all">
-      <h3 className="text-xl font-semibold text-primary flex items-center gap-2 mb-4">
-        <Clock className="w-5 h-5" />
-        Work Logs
-      </h3>
-
+    <Panel title="Work logs" href="/dashboard/worklogs" linkLabel="All logs">
       {items.length === 0 ? (
-        <p className="text-app/50 text-sm">No work logs yet</p>
+        <EmptyPanel text="No work logged this month." href="/dashboard/worklogs" linkLabel="Log today’s work" />
       ) : (
-        <ul className="space-y-3">
-          {items.map((log) => (
-            <li key={log.id} className="border border-app rounded-lg p-4">
-              <p className="text-xs text-app/60 mb-1">
-                {new Date(log.date).toLocaleDateString()}
-              </p>
-              <p className="text-sm text-app/80 line-clamp-2">
-                {log.content}
-              </p>
-            </li>
-          ))}
+        <ul className="space-y-4">
+          {items.map((log) => {
+            const date = new Date(log.date);
+            return (
+              <li key={log.id}>
+                <Link href="/dashboard/worklogs" className="group flex gap-4 rounded-2xl">
+                  <span className="grid h-14 w-14 shrink-0 place-content-center rounded-2xl bg-subtle text-center transition-colors group-hover:bg-line">
+                    <span className="text-sm leading-none text-muted">
+                      {date.toLocaleDateString("en-US", { weekday: "short" })}
+                    </span>
+                    <span className="mt-1 font-display text-xl font-semibold leading-none">{date.getDate()}</span>
+                  </span>
+                  <span className="line-clamp-3 min-w-0 self-center whitespace-pre-line break-words leading-snug">
+                    {log.content}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
-
-      <p
-        className="text-xs text-primary text-center mt-4 cursor-pointer hover:underline"
-        onClick={onViewAll}
-      >
-        View all work logs →
-      </p>
-    </div>
+    </Panel>
   );
 }
